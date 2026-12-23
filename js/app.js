@@ -1,6 +1,7 @@
 import { MAX_SCORE, MIN_SCORE, parseScore, hasMalus, makeRound, totals, ranking, isOver, winners, leaderboard } from './logic.js';
 import { icon } from './icons.js';
 import { lockGestures, haptic } from './native.js';
+import { calm, animate, press, pop, plop, appear, shake, countUp, sparkle, confetti, fireworks } from './fx.js';
 import { makePhoto } from './photo.js';
 import { VERSION, BUILD } from './version.js';
 
@@ -32,7 +33,6 @@ const saveGames = () => store.set('games', state.games);
 const saveConfig = () => store.set('config', state.config);
 
 // ---------- Hilfen ----------
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const $ = (sel, root = document) => root.querySelector(sel);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -167,15 +167,14 @@ const screens = {
     const n = g.rounds.length + 1;
     return `${topbar(`Runde ${n}`, round('home', 'home', 'Startseite') + (n > 1 ? round('undo', 'left', 'Vorherige Runde korrigieren') : ''), round('ranking', 'trophy', 'Aktuelle Rangliste'))}
       ${state.settings.malus ? `<div class="finish"><span>Wer hat die Runde beendet?</span><div class="chips" id="chips">${chips()}</div></div>` : ''}
-      <div class="scroll" id="cards">${cards()}</div>
+      <div class="scroll" id="cards">${startCards()}</div>
       <div id="foot">${foot()}</div>`;
   },
 
   end() {
     const g = state.games[0];
     const names = winners(g);
-    return `<div class="confetti" aria-hidden="true">${Array.from({ length: 28 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i % 7) * 0.12}s;--r:${(i * 83) % 360}deg;background:${COLORS[i % 8]}"></i>`).join('')}</div>
-      <div class="scroll">
+    return `<div class="scroll">
         <div class="win">${icon('trophy')}<h1>${esc(names.join(' & '))}</h1><p>${names.length > 1 ? 'teilen sich den Sieg!' : 'gewinnt das Spiel!'}</p></div>
         ${rankRows(g)}
         <div class="label">Alle Runden</div>${roundTable(g)}
@@ -247,9 +246,9 @@ function cards() {
     const bad = malus && g.draft.finisher === i;
     const text = g.draft.raw[i];
     return `<button class="player ${bad ? 'malus' : ''}" style="${color(p)}" data-act="score" data-i="${i}" aria-label="Punkte für ${esc(p.name)}: ${text || 'leer'}">${avatar(p.name)}
-      <span class="grow"><b>${esc(p.name)}</b><span class="sum">Gesamt <strong>${num(sums[i])}</strong></span>${bad ? `<small>Malus x2 angewendet!<br>Angepasst: ${raw[i] * 2}</small>` : ''}</span>
-      <span class="box ${state.selected === i ? 'sel' : ''} ${text ? '' : 'none'}">${text ? num(text) : '0'}</span></button>`;
-  }).join('');
+      <span class="grow"><b>${esc(p.name)}</b><span class="sum">Gesamt <strong>${num(sums[i])}</strong></span>${bad ? `<small>Malus x2 angewendet!<br>Angepasst: <strong>${raw[i] * 2}</strong></small>` : ''}</span>
+      <span class="box ${state.selected === i ? 'sel' : ''} ${text ? '' : 'none'}"><span>${text ? num(text) : '0'}</span></span></button>`;
+  });
 }
 
 function foot() {
@@ -262,8 +261,42 @@ function foot() {
     <div class="keys">${['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((k) => key(k)).join('')}${key('sign', icon('sign'), 'alt')}${key('0')}${key('del', icon('back'), 'alt')}</div></div>`;
 }
 
-const updateCards = () => { $('#cards').innerHTML = cards(); };
+let drawn = [];       // zuletzt gezeichnete Karten
+let malusSeen = '';   // Malus, dessen Effekt schon gezeigt wurde
+let textBefore = '';  // Eingabe beim Antippen der Karte
+const cardAt = (i) => $('#cards').children[i];
+/** Nur geänderte Karten ersetzen, damit Effekte auf den anderen weiterlaufen */
+function updateCards() {
+  const next = cards();
+  next.forEach((html, i) => { if (html !== drawn[i]) cardAt(i).outerHTML = html; });
+  drawn = next;
+}
+function startCards() {
+  drawn = cards();
+  malusSeen = malusKey();
+  return drawn.join('');
+}
+function malusKey() {
+  const { draft } = state.active;
+  const raw = draft.raw.map(parseScore);
+  return hasMalus(raw, finisherOf(state.active)) ? `${draft.finisher}:${raw[draft.finisher]}` : '';
+}
+/** Karte wackelt, Punkte zählen aufs Doppelte hoch – einmal je Malus und erst, wenn die Zahl fertig eingetippt ist */
+function showMalus() {
+  const key = malusKey();
+  if (key && key !== malusSeen) {
+    const [i, points] = key.split(':').map(Number);
+    const el = $('small strong', cardAt(i));
+    shake(cardAt(i));
+    countUp(el, points, points * 2, num, 500);
+    animate(el, [{ transform: 'none' }, { transform: 'scale(1.7)', offset: 0.3 }, { transform: 'scale(1.7)', offset: 0.75 }, { transform: 'none' }], { duration: 800, easing: 'ease-in-out' });
+  }
+  malusSeen = key;
+}
+
 function select(i) {
+  const { raw } = state.active.draft;
+  const from = state.selected;
   const toggled = (state.selected == null) !== (i == null);
   state.selected = i;
   updateCards();
@@ -273,10 +306,16 @@ function select(i) {
     $('#foot').innerHTML = foot();
     if (pad) { $('#foot').after(pad); leave(pad, 'pad-out', 400); }
   }
+  if (from !== i) {
+    const value = from == null ? null : parseScore(raw[from]);
+    if (value != null && value <= 0 && raw[from] !== textBefore) sparkle($('.box', cardAt(from)));
+    textBefore = i == null ? '' : raw[i];
+    showMalus();
+  }
   if (i == null) return;
   $('#prev').disabled = i === 0;
   $('#next').disabled = i === state.active.players.length - 1;
-  $('#cards').children[i].scrollIntoView({ block: 'nearest' });
+  cardAt(i).scrollIntoView({ block: 'nearest' });
 }
 
 function typeKey(k) {
@@ -295,13 +334,49 @@ function typeKey(k) {
   raw[state.selected] = text;
   saveActive();
   updateCards();
+  plop($('.box > span', cardAt(state.selected)));
 }
 
 // ---------- Ranglisten und Tabellen ----------
-function rankRows(g) {
+const share = (points, g) => Math.min(1, Math.max(0, points / g.target)); // Anteil an der Zielpunktzahl
+function rankRows(g, live = false) {
   return ranking(g).map((r) => `<div class="rank ${r.rank === 1 ? 'first' : ''}" style="${color(r)}">${avatar(r.name, `<em>${r.rank}</em>`)}<div class="grow"><div class="line"><b>${esc(r.name)}</b><strong>${num(r.total)}</strong></div>
-    <div class="bar"><i style="transform:scaleX(${Math.min(1, Math.max(0, r.total / g.target))})"></i></div>
+    <div class="bar ${live && r.total >= g.target * 0.8 ? 'hot' : ''}"><i style="transform:scaleX(${share(r.total, g)})"></i></div>
     <small>${g.rounds.length ? `${signed(r.last)} letzte Runde` : 'Noch keine Runde gespielt'}</small></div></div>`).join('');
+}
+
+/** Vom Stand vor der letzten Runde auf den neuen: Balken wachsen, Punkte zählen, Karten tauschen die Plätze */
+function playRanking(root, g, delay) {
+  if (calm.matches || !g.rounds.length) return;
+  const before = ranking({ ...g, rounds: g.rounds.slice(0, -1) });
+  const rows = [...root.querySelectorAll('.rank')];
+  const tops = rows.map((row) => row.offsetTop);
+  const swap = delay + 350;
+  ranking(g).forEach((r, i) => {
+    const row = rows[i];
+    const place = before.findIndex((b) => b.index === r.index);
+    const old = before[place];
+    const badge = $('em', row);
+    countUp($('.line strong', row), old.total, r.total, num, 600, delay);
+    animate($('.bar i', row), [{ transform: `scaleX(${share(old.total, g)})` }, { transform: `scaleX(${share(r.total, g)})` }], { duration: 600, delay, easing: 'ease-out', fill: 'backwards' });
+    if (place !== i) {
+      row.style.zIndex = place > i ? 2 : 1; // wer aufsteigt, gleitet obendrüber
+      animate(row, [{ transform: `translateY(${tops[place] - tops[i]}px)` }, { transform: 'none' }], { duration: 550, delay: swap, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'backwards' });
+    }
+    // Platznummer erst beim Tausch umschalten
+    badge.textContent = old.rank;
+    row.classList.toggle('first', old.rank === 1);
+    setTimeout(() => {
+      badge.textContent = r.rank;
+      row.classList.toggle('first', r.rank === 1);
+      if (r.rank !== 1 || (old.rank === 1 && g.rounds.length > 1)) return;
+      animate(badge, [
+        { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(241, 196, 15, .8)' },
+        { transform: 'scale(1.6) rotate(-12deg)', boxShadow: '0 0 0 7px rgba(241, 196, 15, .35)', offset: 0.45 },
+        { transform: 'scale(1)', boxShadow: '0 0 0 12px rgba(241, 196, 15, 0)' },
+      ], { duration: 520, easing: 'ease-out' });
+    }, swap + 330);
+  });
 }
 
 function roundTable(g) {
@@ -386,11 +461,14 @@ const actions = {
   'sheet-ok': () => closeSheet(true),
 
   count(d) {
+    const before = state.config.count;
     state.config.count = Number(d.n);
     saveConfig();
     const top = $('.scroll').scrollTop;
     render();
     $('.scroll').scrollTop = top;
+    pop($('.counts .on'), 1.16);
+    document.querySelectorAll('.name').forEach((el, i) => { if (i >= before) appear(el, (i - before) * 50); });
   },
 
   photo(d) {
@@ -428,6 +506,8 @@ const actions = {
     saveActive();
     $('#chips').innerHTML = chips();
     updateCards();
+    pop($('#chips .on'));
+    showMalus();
   },
   score: (d) => select(Number(d.i)),
   step: (d) => select(state.selected + Number(d.d)),
@@ -446,7 +526,11 @@ const actions = {
     g.rounds.push(makeRound(raw, finisherOf(g)));
     g.draft = newDraft(g.players.length);
     haptic(state.settings.haptics, true);
-    if (!isOver(g)) { saveActive(); return go('game'); }
+    if (!isOver(g)) {
+      saveActive();
+      confetti(COLORS);
+      return go('game');
+    }
     const { draft, ...finished } = g;
     // Erst ins Archiv, dann das laufende Spiel entfernen – so geht bei einem Abbruch nichts verloren
     state.games.unshift({ ...finished, endedAt: Date.now() });
@@ -454,6 +538,8 @@ const actions = {
     state.active = null;
     saveActive();
     go('end');
+    playRanking(app.lastElementChild, state.games[0], 450);
+    fireworks($('.win h1', app.lastElementChild), COLORS);
   },
 
   async undo() {
@@ -467,8 +553,9 @@ const actions = {
 
   ranking() {
     const g = state.active;
-    openSheet(`<div class="sheet-head"><h2>Aktuelle Rangliste</h2><span class="pill">Runde ${g.rounds.length + 1}</span></div><div class="scroll">${rankRows(g)}${g.rounds.length ? `<div class="label">Alle Runden</div>${roundTable(g)}` : ''}</div>
+    openSheet(`<div class="sheet-head"><h2>Aktuelle Rangliste</h2><span class="pill">Runde ${g.rounds.length + 1}</span></div><div class="scroll">${rankRows(g, true)}${g.rounds.length ? `<div class="label">Alle Runden</div>${roundTable(g)}` : ''}</div>
       <footer><button class="btn teal" data-act="close-sheet">${icon('left')} ZURÜCK</button></footer>`, { full: true });
+    playRanking(openedSheet(), g, 280);
   },
 
   again() {
@@ -523,6 +610,12 @@ const actions = {
 };
 
 // ---------- Ereignisse ----------
+// Schon beim Aufsetzen des Fingers, nicht erst beim Loslassen
+document.addEventListener('pointerdown', (e) => press(e.target.closest?.('.key, .nav button')), { passive: true });
+document.addEventListener('focusin', (e) => {
+  if (e.target.dataset?.name != null) pop(e.target.closest('.name'), 1.03);
+});
+
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (!el) return;

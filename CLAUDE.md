@@ -11,6 +11,7 @@
 - Alle Apps unter werkdoc.github.io teilen sich localStorage und Caches → immer Präfix `skyo-`, nie fremde Einträge löschen.
 
 - Profilfotos: `skyo-photos` (Name → kleines JPEG, `js/photo.js`), hängen am Namen und nicht am Spiel.
+- Effekte: `js/fx.js` (Partikel auf `<canvas>`, Hüpfer, Hochzählen). Sie dürfen nie die Eingabe aufhalten und müssen bei `prefers-reduced-motion` entfallen (`calm`).
 
 ## Regeln im Spiel
 - Wer die Runde beendet und nicht **allein** die wenigsten Punkte hat, bekommt sie verdoppelt, aber nur positive Punkte. Abschaltbar über die Einstellung `malus` (Standard: an); dann entfällt die Frage nach dem Beender und `finisher` ist null. Umschalten ändert bereits gespielte Runden nicht.
