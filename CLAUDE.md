@@ -1,7 +1,7 @@
 # SkyoScore – Projektnotizen für Claude
 
 - **Immer auf Deutsch antworten**, per „du“.
-- **Merge auf `main` = live**: `.github/workflows/deploy.yml` testet und veröffentlicht nach https://werkdoc.github.io/SkyoScore/. Änderungen auf einem eigenen Branch ab `origin/main` machen, `main` erst nach Freigabe.
+- **Merge auf `main` = live**: `.github/workflows/deploy.yml` testet und veröffentlicht nach https://werkdoc.github.io/SkyoScore/. Änderungen auf einem eigenen Branch ab `origin/main` machen, `main` erst nach Freigabe: Sagt der Nutzer im Chat „live schalten“, bringt Claude genau diese Änderung auf `main`, prüft den Deploy und meldet das Ergebnis. Danach den gemergten Branch ohne Nachfrage löschen (GitHub und lokal), aber erst nach erfolgreichem Deploy und nur, wenn alles davon in `main` steckt (`git merge-base --is-ancestor <branch> origin/main`). Andere Branches nie ungefragt löschen.
 - Das Repo ist **öffentlich**: keine privaten Daten oder E-Mail-Adressen committen (Commit-Adresse: GitHub-noreply).
 
 ## Aufbau
