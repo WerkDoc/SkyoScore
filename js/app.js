@@ -247,7 +247,7 @@ function cards() {
     const bad = malus && g.draft.finisher === i;
     const text = g.draft.raw[i];
     return `<button class="player ${bad ? 'malus' : ''}" style="${color(p)}" data-act="score" data-i="${i}" aria-label="Punkte für ${esc(p.name)}: ${text || 'leer'}">${avatar(p.name)}
-      <span class="grow"><b>${esc(p.name)}</b><span class="sum">Gesamt <strong>${num(sums[i])}</strong></span>${bad ? `<small>Malus ×2 = ${raw[i] * 2}</small>` : ''}</span>
+      <span class="grow"><b>${esc(p.name)}</b><span class="sum">Gesamt <strong>${num(sums[i])}</strong></span>${bad ? `<small>Malus x2 angewendet!<br>Angepasst: ${raw[i] * 2}</small>` : ''}</span>
       <span class="box ${state.selected === i ? 'sel' : ''} ${text ? '' : 'none'}">${text ? num(text) : '0'}</span></button>`;
   }).join('');
 }
