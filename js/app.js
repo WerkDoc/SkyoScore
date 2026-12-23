@@ -342,7 +342,23 @@ function applyTheme() {
   const { theme } = state.settings;
   const dark = theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  $('meta[name=theme-color]').content = dark ? '#12161d' : '#ffffff';
+  if (!$('#splash:not(.gone)')) $('meta[name=theme-color]').content = dark ? '#12161d' : '#ffffff';
+}
+
+// ---------- Splashscreen ----------
+const SPLASH_MS = 1500; // dazu kommen 0,35 s Ausblenden
+let splashTimer = 0;
+function hideSplash() {
+  clearTimeout(splashTimer);
+  const el = $('#splash:not(.gone)');
+  if (!el) return;
+  leave(el, 'gone', 380);
+  applyTheme();
+}
+function runSplash() {
+  $('#sp-version').textContent = `Version ${VERSION}`;
+  // Die Zeit zählt ab dem ersten Bild, das Laden der App ist also schon eingerechnet
+  splashTimer = setTimeout(hideSplash, Math.max(0, window.splashStart + (calm.matches ? 700 : SPLASH_MS) - performance.now()));
 }
 
 // ---------- Spielablauf ----------
@@ -365,6 +381,7 @@ const actions = {
   board: () => go('board'),
   config: () => go('config'),
   settings: settingsSheet,
+  'skip-splash': hideSplash,
   'close-sheet': () => closeSheet(),
   'sheet-ok': () => closeSheet(true),
 
@@ -563,6 +580,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme
 lockGestures();
 applyTheme();
 render();
+runSplash();
 
 // Nur in der veröffentlichten Version (dort ist BUILD ersetzt). Updates gelten ab dem nächsten Start.
 if (!BUILD.startsWith('__') && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

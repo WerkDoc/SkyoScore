@@ -7,6 +7,7 @@ Punktezähler für Skyjo als Web-App (PWA): https://werkdoc.github.io/SkyoScore/
 - Eigene Profilfotos je Spieler, werden nur auf dem Gerät gespeichert
 - Aktuelle Rangliste, Spielverlauf und ewige Rangliste
 - Letzte Runde korrigieren, laufendes Spiel später fortsetzen
+- Kurzer Splashscreen beim Start (Tippen überspringt ihn)
 - Hell/Dunkel, funktioniert offline, alle Daten bleiben auf dem Gerät
 
 **Aufs iPhone:** Seite in Safari öffnen → Teilen → „Zum Home-Bildschirm“.

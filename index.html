@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>SkyoScore</title>
     <meta name="description" content="Punktezähler für Skyjo: Punkte eintragen, Malus und Rangliste rechnet die App" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#55bdf8" />
     <meta name="format-detection" content="telephone=no" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -26,6 +26,32 @@
     <link rel="stylesheet" href="./css/app.css" />
   </head>
   <body>
+    <div id="splash" data-act="skip-splash" aria-hidden="true">
+      <div class="sp-rays"></div>
+      <div class="sp-glow"></div>
+      <div class="sp-stage">
+        <b class="sp-card" style="--x:21.2;--y:31.6;--r:-22deg;--k:#3f78c4">-2</b>
+        <b class="sp-card" style="--x:76.2;--y:29.2;--r:22deg;--k:#d9c254">7</b>
+        <b class="sp-card" style="--x:12.6;--y:74.5;--r:-17deg;--k:#5fc08a">3</b>
+        <b class="sp-card" style="--x:87.8;--y:69.3;--r:17deg;--k:#e0637a">12</b>
+        <i class="sp-coin" style="--x:82.5;--y:43.7;--r:-28deg"></i>
+        <i class="sp-coin" style="--x:22.3;--y:90;--r:28deg"></i>
+        <i class="sp-star" style="--x:39.5;--y:32;--s:4.4;--d:0.00s"></i>
+        <i class="sp-star" style="--x:18.9;--y:44.7;--s:2.8;--d:0.13s"></i>
+        <i class="sp-star" style="--x:13.8;--y:51.7;--s:6;--d:0.26s"></i>
+        <i class="sp-star" style="--x:86.1;--y:55.1;--s:3.2;--d:0.39s"></i>
+        <i class="sp-star" style="--x:80.8;--y:85.1;--s:5.8;--d:0.52s"></i>
+        <i class="sp-star" style="--x:76.3;--y:91;--s:2.8;--d:0.65s"></i>
+        <img class="sp-logo" src="./icons/icon-512.png" alt="" />
+        <div class="sp-title">SKYO<span>SCORE</span></div>
+        <div class="sp-sub">Einfache Punkterfassung &amp; Echtzeit-Rangliste</div>
+        <div class="sp-ring"></div>
+        <div class="sp-bar"><i></i></div>
+        <div class="sp-load">Lädt…</div>
+      </div>
+      <div class="sp-foot"><span></span><span>© SkyoScore</span><span id="sp-version"></span></div>
+    </div>
+    <script>window.splashStart = performance.now();</script>
     <div id="app"></div>
     <div id="layer"></div>
     <input id="photo" type="file" accept="image/*" hidden aria-label="Profilfoto auswählen" />
