@@ -1,6 +1,7 @@
 import { MAX_SCORE, MIN_SCORE, parseScore, hasMalus, makeRound, totals, ranking, isOver, winners, leaderboard } from './logic.js';
 import { icon } from './icons.js';
 import { lockGestures, haptic } from './native.js';
+import { makePhoto } from './photo.js';
 import { VERSION, BUILD } from './version.js';
 
 // ---------- Speicher ----------
@@ -10,7 +11,7 @@ const store = {
     try { return JSON.parse(localStorage.getItem(`skyo-${key}`)) ?? fallback; } catch { return fallback; }
   },
   set(key, value) {
-    try { localStorage.setItem(`skyo-${key}`, JSON.stringify(value)); } catch { toast('Speichern nicht möglich – Speicher voll?'); }
+    try { localStorage.setItem(`skyo-${key}`, JSON.stringify(value)); return true; } catch { toast('Speichern nicht möglich – Speicher voll?'); return false; }
   },
 };
 
@@ -21,6 +22,8 @@ const state = {
   games: store.get('games', []),       // beendete Spiele, neuestes zuerst
   config: store.get('config', { count: 2, names: [], target: 100 }),
   settings: { theme: 'auto', haptics: true, malus: true, ...store.get('settings', {}) },
+  photos: store.get('photos', {}),     // Profilfotos je Name, gelten so auch im Verlauf und in der Rangliste
+  photoSlot: null,                     // Spielerplatz, für den gerade ein Foto gewählt wird
   screen: 'home',
   selected: null,                      // Spieler, dessen Punkte gerade eingetippt werden
 };
@@ -29,6 +32,7 @@ const saveGames = () => store.set('games', state.games);
 const saveConfig = () => store.set('config', state.config);
 
 // ---------- Hilfen ----------
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const $ = (sel, root = document) => root.querySelector(sel);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -37,7 +41,9 @@ const signed = (n) => (n > 0 ? `+${n}` : String(n).replace('-', '−'));
 const num = (n) => String(n).replace('-', '−');
 const date = (ts) => new Date(ts).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const avatar = (extra = '') => `<span class="avatar">${icon('user')}${extra}</span>`;
+const photoKey = (name) => `@${name.trim().toLocaleLowerCase('de')}`;
+const face = (photo) => (photo ? `<img src="${esc(photo)}" alt="" decoding="sync">` : icon('user'));
+const avatar = (name, extra = '') => `<span class="avatar">${face(state.photos[photoKey(name)])}${extra}</span>`;
 // Wer die Runde beendet hat, zählt nur, wenn mit Malus gespielt wird
 const finisherOf = (g) => (state.settings.malus ? g.draft.finisher : null);
 const newDraft = (n) => ({ finisher: null, raw: Array(n).fill('') });
@@ -55,16 +61,25 @@ function toast(text) {
 let sheetDone = null;
 function openSheet(html, { full = false } = {}) {
   closeSheet();
-  const layer = $('#layer');
-  layer.innerHTML = `<div class="backdrop" data-act="close-sheet"></div><section class="sheet ${full ? 'full' : ''}" role="dialog" aria-modal="true">${html}</section>`;
-  layer.hidden = false;
+  $('#layer').insertAdjacentHTML('beforeend', `<div><div class="backdrop" data-act="close-sheet"></div><section class="sheet ${full ? 'full' : ''}" role="dialog" aria-modal="true">${html}</section></div>`);
   app.inert = true;
 }
+const openedSheet = () => $('#layer > :not(.closing)');
+/** Element mit Animation verschwinden lassen; bedienbar ist es ab sofort nicht mehr */
+function leave(el, cls, ms) {
+  if (calm.matches) return el.remove();
+  el.inert = true;
+  el.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
+  el.classList.add(cls);
+  setTimeout(() => el.remove(), ms);
+}
 function closeSheet(result = false) {
-  const layer = $('#layer');
-  if (layer.hidden) return;
-  layer.hidden = true;
-  layer.innerHTML = '';
+  const layer = openedSheet();
+  if (!layer) return;
+  // Wird mitten im Öffnen geschlossen, geht es von der aktuellen Stelle aus zurück
+  layer.style.setProperty('--from', getComputedStyle($('.sheet', layer)).transform);
+  layer.style.setProperty('--dim', getComputedStyle($('.backdrop', layer)).opacity);
+  leave(layer, 'closing', 460);
   app.inert = false;
   const done = sheetDone;
   sheetDone = null;
@@ -78,8 +93,6 @@ function ask(title, text, ok, danger = false) {
 }
 
 // ---------- Ansichten ----------
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
-
 /** Seitenwechsel wie am iPhone: vorwärts schiebt sich die neue Seite von rechts darüber, zurück geht es umgekehrt */
 function go(screen, back = screen === 'home') {
   const old = app.lastElementChild;
@@ -94,7 +107,12 @@ function go(screen, back = screen === 'home') {
   old.inert = true;
   old.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
   app.insertAdjacentHTML('beforeend', page(back ? 'in-back' : 'in-next'));
-  const done = (e) => { if (!e || e.target === old) old.remove(); };
+  const fresh = app.lastElementChild;
+  const done = (e) => {
+    if (e && e.target !== old) return;
+    old.remove();
+    fresh.classList.remove('in-next', 'in-back');
+  };
   old.addEventListener('animationend', done);
   setTimeout(done, 900); // falls das Ereignis ausbleibt (App im Hintergrund)
 }
@@ -132,8 +150,8 @@ const screens = {
         <div class="label">Anzahl Spieler <span class="pill">2–8 Spieler</span></div>
         <div class="counts">${[2, 3, 4, 5, 6, 7, 8].map((n) => `<button class="${n === count ? 'on' : ''}" aria-pressed="${n === count}" data-act="count" data-n="${n}">${n}</button>`).join('')}</div>
         <div class="label">Spielernamen</div>
-        ${Array.from({ length: count }, (_, i) => `<label class="name" style="${color({ color: i })}">${avatar()}
-          <input data-name="${i}" value="${esc(names[i] || '')}" placeholder="Spieler ${i + 1}" aria-label="Name Spieler ${i + 1}" maxlength="14" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="${i < count - 1 ? 'next' : 'done'}">${icon('pencil')}</label>`).join('')}
+        ${Array.from({ length: count }, (_, i) => `<div class="name" style="${color({ color: i })}"><button class="avatar" data-act="photo" data-i="${i}" aria-label="Foto für Spieler ${i + 1}">${slotFace(i)}</button>
+          <label><input data-name="${i}" value="${esc(names[i] || '')}" placeholder="Spieler ${i + 1}" aria-label="Name Spieler ${i + 1}" maxlength="14" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="${i < count - 1 ? 'next' : 'done'}">${icon('pencil')}</label></div>`).join('')}
         <div class="label">Spiel-Einstellungen</div>
         <div class="panel">
           <div class="target"><div><b>Zielpunktzahl</b><span>Wer die Punktzahl erreicht, beendet das Spiel</span></div><output id="target">${target}</output></div>
@@ -175,17 +193,49 @@ const screens = {
   board() {
     const people = leaderboard(state.games);
     return `${topbar('Rangliste', round('home', 'left', 'Zurück'))}<div class="scroll">${people.length
-      ? people.map((p, i) => `<div class="rank ${i === 0 ? 'first' : ''}" style="${color(p)}">${avatar(`<em>${i + 1}</em>`)}<div class="grow"><div class="line"><b>${esc(p.name)}</b><strong>${plural(p.wins, 'Sieg', 'Siege')}</strong></div>
+      ? people.map((p, i) => `<div class="rank ${i === 0 ? 'first' : ''}" style="${color(p)}">${avatar(p.name, `<em>${i + 1}</em>`)}<div class="grow"><div class="line"><b>${esc(p.name)}</b><strong>${plural(p.wins, 'Sieg', 'Siege')}</strong></div>
           <div class="bar"><i style="transform:scaleX(${p.wins / p.games})"></i></div>
           <small>${plural(p.games, 'Spiel', 'Spiele')} · Ø ${num(p.average.toLocaleString('de-DE', { maximumFractionDigits: 1 }))} Pkt · Bestwert ${num(p.best)}</small></div></div>`).join('')
       : empty('trophy', 'Noch keine Rangliste', 'Spielt eine Partie zu Ende, dann geht es hier los.')}</div>`;
   },
 };
 
+// ---------- Profilfotos ----------
+const defaultName = (i) => `Spieler ${i + 1}`;
+const slotName = (i) => (state.config.names[i] || '').trim() || defaultName(i);
+// Wer erst das Foto und dann den Namen eingibt, soll das Foto dabei nicht verlieren
+const slotPhoto = (i) => state.photos[photoKey(slotName(i))] || state.photos[photoKey(defaultName(i))];
+const slotFace = (i) => `${face(slotPhoto(i))}<i class="cam">${icon('camera')}</i>`;
+const updateFace = (i) => { const el = $(`[data-act="photo"][data-i="${i}"]`); if (el) el.innerHTML = slotFace(i); };
+
+/** Fotos von „Spieler 1“ usw. auf den eingegebenen Namen übertragen */
+function adoptPhotos() {
+  for (let i = 0; i < state.config.count; i++) {
+    const from = photoKey(defaultName(i));
+    const to = photoKey(slotName(i));
+    if (from === to || !state.photos[from] || state.photos[to]) continue;
+    state.photos[to] = state.photos[from];
+    delete state.photos[from];
+    store.set('photos', state.photos);
+  }
+}
+
+async function savePhoto(file, i) {
+  const key = photoKey(slotName(i));
+  let photo;
+  try { photo = await makePhoto(file); } catch { return toast('Dieses Bild lässt sich nicht öffnen'); }
+  const before = state.photos[key];
+  state.photos[key] = photo;
+  if (!store.set('photos', state.photos)) {
+    if (before) state.photos[key] = before; else delete state.photos[key];
+  }
+  updateFace(i);
+}
+
 // ---------- Teile der Spielrunde ----------
 function chips() {
   const { players, draft } = state.active;
-  return players.map((p, i) => `<button class="chip ${draft.finisher === i ? 'on' : ''}" aria-pressed="${draft.finisher === i}" style="${color(p)}" data-act="finisher" data-i="${i}">${avatar()}${esc(p.name)}</button>`).join('');
+  return players.map((p, i) => `<button class="chip ${draft.finisher === i ? 'on' : ''}" aria-pressed="${draft.finisher === i}" style="${color(p)}" data-act="finisher" data-i="${i}">${avatar(p.name)}${esc(p.name)}</button>`).join('');
 }
 
 function cards() {
@@ -196,7 +246,7 @@ function cards() {
   return g.players.map((p, i) => {
     const bad = malus && g.draft.finisher === i;
     const text = g.draft.raw[i];
-    return `<button class="player ${bad ? 'malus' : ''}" style="${color(p)}" data-act="score" data-i="${i}" aria-label="Punkte für ${esc(p.name)}: ${text || 'leer'}">${avatar()}
+    return `<button class="player ${bad ? 'malus' : ''}" style="${color(p)}" data-act="score" data-i="${i}" aria-label="Punkte für ${esc(p.name)}: ${text || 'leer'}">${avatar(p.name)}
       <span class="grow"><b>${esc(p.name)}</b><span class="sum">Gesamt <strong>${num(sums[i])}</strong></span>${bad ? `<small>Malus ×2 = ${raw[i] * 2}</small>` : ''}</span>
       <span class="box ${state.selected === i ? 'sel' : ''} ${text ? '' : 'none'}">${text ? num(text) : '0'}</span></button>`;
   }).join('');
@@ -217,7 +267,12 @@ function select(i) {
   const toggled = (state.selected == null) !== (i == null);
   state.selected = i;
   updateCards();
-  if (toggled) $('#foot').innerHTML = foot();
+  if (toggled) {
+    const pad = $('#foot .pad');
+    $('.pad-out')?.remove();
+    $('#foot').innerHTML = foot();
+    if (pad) { $('#foot').after(pad); leave(pad, 'pad-out', 400); }
+  }
   if (i == null) return;
   $('#prev').disabled = i === 0;
   $('#next').disabled = i === state.active.players.length - 1;
@@ -244,7 +299,7 @@ function typeKey(k) {
 
 // ---------- Ranglisten und Tabellen ----------
 function rankRows(g) {
-  return ranking(g).map((r) => `<div class="rank ${r.rank === 1 ? 'first' : ''}" style="${color(r)}">${avatar(`<em>${r.rank}</em>`)}<div class="grow"><div class="line"><b>${esc(r.name)}</b><strong>${num(r.total)}</strong></div>
+  return ranking(g).map((r) => `<div class="rank ${r.rank === 1 ? 'first' : ''}" style="${color(r)}">${avatar(r.name, `<em>${r.rank}</em>`)}<div class="grow"><div class="line"><b>${esc(r.name)}</b><strong>${num(r.total)}</strong></div>
     <div class="bar"><i style="transform:scaleX(${Math.min(1, Math.max(0, r.total / g.target))})"></i></div>
     <small>${g.rounds.length ? `${signed(r.last)} letzte Runde` : 'Noch keine Runde gespielt'}</small></div></div>`).join('');
 }
@@ -272,11 +327,11 @@ function settingsSheet() {
 function updateSettings() {
   store.set('settings', state.settings);
   for (const key of ['malus', 'haptics']) {
-    const row = $(`#layer [data-act="${key}"]`);
+    const row = $(`[data-act="${key}"]`, openedSheet());
     row.setAttribute('aria-checked', state.settings[key]);
     $('.switch', row).classList.toggle('on', state.settings[key]);
   }
-  for (const b of document.querySelectorAll('#layer [data-act="theme"]')) {
+  for (const b of openedSheet().querySelectorAll('[data-act="theme"]')) {
     const on = b.dataset.t === state.settings.theme;
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on);
@@ -321,9 +376,31 @@ const actions = {
     $('.scroll').scrollTop = top;
   },
 
+  photo(d) {
+    state.photoSlot = Number(d.i);
+    if (!slotPhoto(state.photoSlot)) return $('#photo').click();
+    openSheet(`<h2>Profilfoto</h2><p>${esc(slotName(state.photoSlot))}</p>
+      <button class="btn primary" data-act="photo-pick">Anderes Foto wählen</button>
+      <button class="btn plain red" data-act="photo-remove">Foto entfernen</button>
+      <button class="btn plain" data-act="close-sheet">Abbrechen</button>`);
+  },
+  'photo-pick'() {
+    $('#photo').click(); // muss direkt beim Tippen passieren, sonst blockiert iOS die Auswahl
+    closeSheet();
+  },
+  'photo-remove'() {
+    const i = state.photoSlot;
+    delete state.photos[photoKey(slotName(i))];
+    delete state.photos[photoKey(defaultName(i))];
+    store.set('photos', state.photos);
+    updateFace(i);
+    closeSheet();
+  },
+
   async start() {
-    const { count, names, target } = state.config;
-    const players = Array.from({ length: count }, (_, i) => ({ name: (names[i] || '').trim() || `Spieler ${i + 1}`, color: i }));
+    const { count, target } = state.config;
+    adoptPhotos();
+    const players = Array.from({ length: count }, (_, i) => ({ name: slotName(i), color: i }));
     if (new Set(players.map((p) => p.name.toLocaleLowerCase('de'))).size < count) return toast('Jeder Name darf nur einmal vorkommen');
     if (state.active && !(await ask('Neues Spiel starten?', 'Das laufende Spiel wird dabei verworfen.', 'Neu starten', true))) return;
     startGame(players, target);
@@ -441,12 +518,22 @@ document.addEventListener('input', (e) => {
   if (el.dataset.name != null) {
     state.config.names[el.dataset.name] = el.value;
     saveConfig();
+    updateFace(Number(el.dataset.name));
   } else if (el.dataset.target != null) {
     state.config.target = Number(el.value);
     el.style.setProperty('--p', `${(el.value - 50) / 1.5}%`);
     $('#target').textContent = el.value;
     saveConfig();
   }
+});
+
+document.addEventListener('change', (e) => {
+  const el = e.target;
+  if (el.dataset.name != null) adoptPhotos();
+  if (el.id !== 'photo') return;
+  const file = el.files[0];
+  el.value = ''; // sonst löst dasselbe Foto beim nächsten Mal nichts aus
+  if (file) savePhoto(file, state.photoSlot);
 });
 
 document.addEventListener('keydown', (e) => {
@@ -456,8 +543,8 @@ document.addEventListener('keydown', (e) => {
     if (next) next.focus(); else e.target.blur();
     return;
   }
-  if (e.key === 'Escape' && !$('#layer').hidden) return closeSheet();
-  if (state.screen !== 'game' || state.selected == null || !$('#layer').hidden || e.ctrlKey || e.metaKey) return;
+  if (e.key === 'Escape' && openedSheet()) return closeSheet();
+  if (state.screen !== 'game' || state.selected == null || openedSheet() || e.ctrlKey || e.metaKey) return;
   if (/^\d$/.test(e.key)) typeKey(e.key);
   else if (e.key === '-') typeKey('sign');
   else if (e.key === 'Backspace') typeKey('del');

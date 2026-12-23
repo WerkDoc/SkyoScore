@@ -10,6 +10,8 @@
 - `__BUILD__` in `sw.js` und `js/version.js` ersetzt der Deploy; lokal läuft deshalb kein Service Worker.
 - Alle Apps unter werkdoc.github.io teilen sich localStorage und Caches → immer Präfix `skyo-`, nie fremde Einträge löschen.
 
+- Profilfotos: `skyo-photos` (Name → kleines JPEG, `js/photo.js`), hängen am Namen und nicht am Spiel.
+
 ## Regeln im Spiel
 - Wer die Runde beendet und nicht **allein** die wenigsten Punkte hat, bekommt sie verdoppelt, aber nur positive Punkte. Abschaltbar über die Einstellung `malus` (Standard: an); dann entfällt die Frage nach dem Beender und `finisher` ist null. Umschalten ändert bereits gespielte Runden nicht.
 - Spielende, sobald jemand die Zielpunktzahl erreicht; wenigste Punkte gewinnen, Gleichstand = geteilter Sieg.
