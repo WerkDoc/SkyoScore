@@ -346,7 +346,7 @@ function applyTheme() {
 }
 
 // ---------- Splashscreen ----------
-const SPLASH_MS = 1500; // dazu kommen 0,35 s Ausblenden
+const SPLASH_MS = 3200; // dazu kommen 0,35 s Ausblenden
 let splashTimer = 0;
 function hideSplash() {
   clearTimeout(splashTimer);
