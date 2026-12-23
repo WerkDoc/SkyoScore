@@ -78,15 +78,29 @@ function ask(title, text, ok, danger = false) {
 }
 
 // ---------- Ansichten ----------
-function go(screen) {
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+/** Seitenwechsel wie am iPhone: vorwärts schiebt sich die neue Seite von rechts darüber, zurück geht es umgekehrt */
+function go(screen, back = screen === 'home') {
+  const old = app.lastElementChild;
   state.screen = screen;
   state.selected = null;
-  render(true);
+  if (!old || calm.matches) return render();
+  for (const el of [...app.children]) if (el !== old) el.remove(); // Rest eines noch laufenden Wechsels
+  // Bei schnellem Tippen von der aktuellen Stelle aus weitergleiten statt zu springen
+  old.style.setProperty('--from', getComputedStyle(old).transform);
+  old.classList.remove('in-next', 'in-back');
+  old.classList.add(back ? 'out-back' : 'out-next');
+  old.inert = true;
+  old.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+  app.insertAdjacentHTML('beforeend', page(back ? 'in-back' : 'in-next'));
+  const done = (e) => { if (!e || e.target === old) old.remove(); };
+  old.addEventListener('animationend', done);
+  setTimeout(done, 900); // falls das Ereignis ausbleibt (App im Hintergrund)
 }
 
-function render(enter = false) {
-  app.innerHTML = `<main class="screen ${state.screen} ${enter ? 'enter' : ''}">${screens[state.screen]()}</main>`;
-}
+const page = (motion = '') => `<main class="screen ${state.screen} ${motion}">${screens[state.screen]()}</main>`;
+function render() { app.innerHTML = page(); }
 
 const topbar = (title, left, right = '') => `<header class="topbar"><div class="side">${left}</div><h1>${title}</h1><div class="side end">${right}</div></header>`;
 const round = (act, ic, label) => `<button class="round" data-act="${act}" aria-label="${label}">${icon(ic)}</button>`;
@@ -254,6 +268,21 @@ function settingsSheet() {
     <p class="version">SkyoScore ${VERSION} · Inoffizielle App, alle Daten bleiben auf diesem Gerät</p>`);
 }
 
+/** Nur Schalter und Auswahl nachziehen – das Fenster selbst bleibt ruhig stehen */
+function updateSettings() {
+  store.set('settings', state.settings);
+  for (const key of ['malus', 'haptics']) {
+    const row = $(`#layer [data-act="${key}"]`);
+    row.setAttribute('aria-checked', state.settings[key]);
+    $('.switch', row).classList.toggle('on', state.settings[key]);
+  }
+  for (const b of document.querySelectorAll('#layer [data-act="theme"]')) {
+    const on = b.dataset.t === state.settings.theme;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on);
+  }
+}
+
 function applyTheme() {
   const { theme } = state.settings;
   const dark = theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -339,7 +368,7 @@ const actions = {
     if (dirty && !(await ask('Zur vorherigen Runde?', 'Die Eingaben dieser Runde gehen dabei verloren.', 'Vorherige Runde korrigieren'))) return;
     reopenLastRound(g);
     saveActive();
-    go('game');
+    go('game', true);
   },
 
   ranking() {
@@ -359,7 +388,7 @@ const actions = {
     saveActive();
     state.games.shift();
     saveGames();
-    go('game');
+    go('game', true);
   },
 
   detail(d) {
@@ -377,19 +406,16 @@ const actions = {
 
   theme(d) {
     state.settings.theme = d.t;
-    store.set('settings', state.settings);
     applyTheme();
-    settingsSheet();
+    updateSettings();
   },
   malus() {
     state.settings.malus = !state.settings.malus;
-    store.set('settings', state.settings);
-    settingsSheet();
+    updateSettings();
   },
   haptics() {
     state.settings.haptics = !state.settings.haptics;
-    store.set('settings', state.settings);
-    settingsSheet();
+    updateSettings();
   },
   async wipe() {
     if (!(await ask('Alle Spiele löschen?', 'Spielverlauf, Rangliste und das laufende Spiel werden endgültig gelöscht.', 'Alles löschen', true))) return;
@@ -449,7 +475,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme
 
 lockGestures();
 applyTheme();
-render(true);
+render();
 
 // Nur in der veröffentlichten Version (dort ist BUILD ersetzt). Updates gelten ab dem nächsten Start.
 if (!BUILD.startsWith('__') && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
