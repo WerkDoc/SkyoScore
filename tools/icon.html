@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Vorlage für die App-Icons, wird mit Chrome headless als PNG gespeichert (siehe README). ?pad = maskable -->
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; overflow: hidden; background: #55b4f7; }
+  svg { display: block; width: 100vw; height: 100vh; }
+  text { font-family: "Segoe UI Black", "Arial Black", sans-serif; font-weight: 900; text-anchor: middle; }
+</style>
+<svg viewBox="0 0 512 512">
+  <g id="art">
+    <g transform="rotate(-5 256 150)" font-style="italic" font-size="122" letter-spacing="-3">
+      <g fill="#14306b"><text x="259" y="144">SKYO</text><text x="259" y="240" font-size="100">SCORE</text></g>
+      <g fill="#ffd91a"><text x="253" y="137">SKYO</text><text x="253" y="233" font-size="100">SCORE</text></g>
+    </g>
+    <g font-size="62" fill="#fff" stroke-linejoin="round">
+      <g transform="translate(113 390) rotate(-18)"><rect x="-49" y="-70" width="98" height="140" rx="15" fill="#1d3b8b" stroke="#fff" stroke-width="9" /><text y="22">-2</text></g>
+      <g transform="translate(207 366) rotate(-6)"><rect x="-49" y="-70" width="98" height="140" rx="15" fill="#2fa84f" stroke="#fff" stroke-width="9" /><text y="22">3</text></g>
+      <g transform="translate(305 366) rotate(6)"><rect x="-49" y="-70" width="98" height="140" rx="15" fill="#ffc917" stroke="#fff" stroke-width="9" /><text y="22" fill="#14306b">7</text></g>
+      <g transform="translate(399 390) rotate(18)"><rect x="-49" y="-70" width="98" height="140" rx="15" fill="#e0342f" stroke="#fff" stroke-width="9" /><text y="22">12</text></g>
+    </g>
+  </g>
+</svg>
+<script>
+  if (location.search === '?pad') document.getElementById('art').setAttribute('transform', 'translate(256 256) scale(.76) translate(-256 -256)');
+</script>

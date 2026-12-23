@@ -1,0 +1,15 @@
+# SkyoScore – Projektnotizen für Claude
+
+- **Immer auf Deutsch antworten**, per „du“.
+- **Merge auf `main` = live**: `.github/workflows/deploy.yml` testet und veröffentlicht nach https://werkdoc.github.io/SkyoScore/. Änderungen auf einem eigenen Branch ab `origin/main` machen, `main` erst nach Freigabe.
+- Das Repo ist **öffentlich**: keine privaten Daten oder E-Mail-Adressen committen (Commit-Adresse: GitHub-noreply).
+
+## Aufbau
+- `js/logic.js` Regeln und Auswertung ohne DOM, getestet in `tests/`. `js/app.js` Ansichten und Ablauf, `js/native.js` Zoom-/Kopiersperre und Haptik.
+- Neue Dateien, die offline gebraucht werden, auch in `FILES` in `sw.js` eintragen.
+- `__BUILD__` in `sw.js` und `js/version.js` ersetzt der Deploy; lokal läuft deshalb kein Service Worker.
+- Alle Apps unter werkdoc.github.io teilen sich localStorage und Caches → immer Präfix `skyo-`, nie fremde Einträge löschen.
+
+## Regeln im Spiel
+- Wer die Runde beendet und nicht **allein** die wenigsten Punkte hat, bekommt sie verdoppelt, aber nur positive Punkte.
+- Spielende, sobald jemand die Zielpunktzahl erreicht; wenigste Punkte gewinnen, Gleichstand = geteilter Sieg.
