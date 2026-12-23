@@ -24,6 +24,9 @@ test('0 und negative Punkte werden nie verdoppelt', () => {
   assert.deepEqual(makeRound([0, -2], 0).scores, [0, -2]);
   assert.deepEqual(makeRound([-1, -4], 0).scores, [-1, -4]);
 });
+test('ohne Malus gespielt (kein Beender)', () => {
+  assert.deepEqual(makeRound([20, 5], null), { finisher: null, malus: false, raw: [20, 5], scores: [20, 5] });
+});
 test('fehlende Eingaben lösen keinen Malus aus', () => assert.equal(hasMalus([20, null], 0), false));
 
 test('Summen, Rangliste und Gleichstand', () => {

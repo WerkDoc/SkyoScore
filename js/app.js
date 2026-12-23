@@ -20,7 +20,7 @@ const state = {
   active: store.get('active', null),   // laufendes Spiel
   games: store.get('games', []),       // beendete Spiele, neuestes zuerst
   config: store.get('config', { count: 2, names: [], target: 100 }),
-  settings: store.get('settings', { theme: 'auto', haptics: true }),
+  settings: { theme: 'auto', haptics: true, malus: true, ...store.get('settings', {}) },
   screen: 'home',
   selected: null,                      // Spieler, dessen Punkte gerade eingetippt werden
 };
@@ -38,6 +38,8 @@ const num = (n) => String(n).replace('-', '−');
 const date = (ts) => new Date(ts).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const avatar = (extra = '') => `<span class="avatar">${icon('user')}${extra}</span>`;
+// Wer die Runde beendet hat, zählt nur, wenn mit Malus gespielt wird
+const finisherOf = (g) => (state.settings.malus ? g.draft.finisher : null);
 const newDraft = (n) => ({ finisher: null, raw: Array(n).fill('') });
 
 let toastTimer = 0;
@@ -132,7 +134,7 @@ const screens = {
     const g = state.active;
     const n = g.rounds.length + 1;
     return `${topbar(`Runde ${n}`, round('home', 'home', 'Startseite') + (n > 1 ? round('undo', 'left', 'Vorherige Runde korrigieren') : ''), round('ranking', 'trophy', 'Aktuelle Rangliste'))}
-      <div class="finish"><span>Wer hat die Runde beendet?</span><div class="chips" id="chips">${chips()}</div></div>
+      ${state.settings.malus ? `<div class="finish"><span>Wer hat die Runde beendet?</span><div class="chips" id="chips">${chips()}</div></div>` : ''}
       <div class="scroll" id="cards">${cards()}</div>
       <div id="foot">${foot()}</div>`;
   },
@@ -176,7 +178,7 @@ function cards() {
   const g = state.active;
   const sums = totals(g);
   const raw = g.draft.raw.map(parseScore);
-  const malus = g.draft.finisher != null && hasMalus(raw, g.draft.finisher);
+  const malus = hasMalus(raw, finisherOf(g));
   return g.players.map((p, i) => {
     const bad = malus && g.draft.finisher === i;
     const text = g.draft.raw[i];
@@ -237,14 +239,15 @@ function roundTable(g) {
   return `<div class="panel table"><table><thead><tr><th></th>${g.players.map((p) => `<th style="${color(p)}">${esc(p.name)}</th>`).join('')}</tr></thead>
     <tbody>${g.rounds.map((r, n) => `<tr><td>${n + 1}</td>${r.scores.map((s, i) => `<td class="${i === r.finisher ? 'fin' : ''} ${i === r.finisher && r.malus ? 'bad' : ''}">${num(s)}</td>`).join('')}</tr>`).join('')}</tbody>
     <tfoot><tr><td>Σ</td>${totals(g).map((t) => `<td>${num(t)}</td>`).join('')}</tr></tfoot></table>
-    <small>Unterstrichen = Runde beendet, rot = Malus ×2</small></div>`;
+    ${g.rounds.some((r) => r.finisher != null) ? '<small>Unterstrichen = Runde beendet, rot = Malus ×2</small>' : ''}</div>`;
 }
 
 function settingsSheet() {
-  const { theme, haptics } = state.settings;
+  const { theme, haptics, malus } = state.settings;
   openSheet(`<h2>Einstellungen</h2>
     <div class="label">Erscheinungsbild</div>
     <div class="segment">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, t]) => `<button class="${k === theme ? 'on' : ''}" aria-pressed="${k === theme}" data-act="theme" data-t="${k}">${t}</button>`).join('')}</div>
+    <button class="row" data-act="malus" role="switch" aria-checked="${malus}"><span>Malus ×2<small>Wer die Runde beendet und nicht allein die wenigsten Punkte hat, bekommt Pluspunkte doppelt. Gilt ab der nächsten bestätigten Runde.</small></span><i class="switch ${malus ? 'on' : ''}"></i></button>
     <button class="row" data-act="haptics" role="switch" aria-checked="${haptics}">Haptik beim Tippen<i class="switch ${haptics ? 'on' : ''}"></i></button>
     <button class="row red" data-act="wipe">Alle Spiele löschen</button>
     <button class="btn plain" data-act="close-sheet">Fertig</button>
@@ -310,14 +313,14 @@ const actions = {
 
   confirm() {
     const g = state.active;
-    if (g.draft.finisher == null) return toast('Wer hat die Runde beendet?');
+    if (state.settings.malus && g.draft.finisher == null) return toast('Wer hat die Runde beendet?');
     const raw = g.draft.raw.map(parseScore);
     const missing = raw.indexOf(null);
     if (missing >= 0) {
       select(missing);
       return toast(`Punkte für ${g.players[missing].name} fehlen`);
     }
-    g.rounds.push(makeRound(raw, g.draft.finisher));
+    g.rounds.push(makeRound(raw, finisherOf(g)));
     g.draft = newDraft(g.players.length);
     haptic(state.settings.haptics, true);
     if (!isOver(g)) { saveActive(); return go('game'); }
@@ -332,7 +335,7 @@ const actions = {
 
   async undo() {
     const g = state.active;
-    const dirty = g.draft.finisher != null || g.draft.raw.some(Boolean);
+    const dirty = finisherOf(g) != null || g.draft.raw.some(Boolean);
     if (dirty && !(await ask('Zur vorherigen Runde?', 'Die Eingaben dieser Runde gehen dabei verloren.', 'Vorherige Runde korrigieren'))) return;
     reopenLastRound(g);
     saveActive();
@@ -376,6 +379,11 @@ const actions = {
     state.settings.theme = d.t;
     store.set('settings', state.settings);
     applyTheme();
+    settingsSheet();
+  },
+  malus() {
+    state.settings.malus = !state.settings.malus;
+    store.set('settings', state.settings);
     settingsSheet();
   },
   haptics() {

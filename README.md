@@ -3,7 +3,7 @@
 Punktezähler für Skyjo als Web-App (PWA): https://werkdoc.github.io/SkyoScore/
 
 - 2 bis 8 Spieler, Zielpunktzahl 50 bis 200
-- Punkte je Runde eintragen, der Malus ×2 wird automatisch berechnet
+- Punkte je Runde eintragen, der Malus ×2 wird automatisch berechnet (in den Einstellungen abschaltbar)
 - Aktuelle Rangliste, Spielverlauf und ewige Rangliste
 - Letzte Runde korrigieren, laufendes Spiel später fortsetzen
 - Hell/Dunkel, funktioniert offline, alle Daten bleiben auf dem Gerät

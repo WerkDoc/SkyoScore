@@ -12,9 +12,11 @@ export function parseScore(text) {
 /**
  * Wird die Punktzahl des Beenders verdoppelt?
  * Ja, wenn er nicht ALLEIN die wenigsten Punkte hat – aber nur bei positiven Punkten.
+ * finisher ist null, wenn ohne Malus gespielt wird.
  * raw darf null enthalten (noch nicht eingetragen), diese Werte zählen dann nicht mit.
  */
 export function hasMalus(raw, finisher) {
+  if (finisher == null) return false;
   const own = raw[finisher];
   if (own == null || own <= 0) return false;
   return raw.some((v, i) => i !== finisher && v != null && v <= own);
