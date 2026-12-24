@@ -168,3 +168,21 @@ export function funBadges(game) {
   }
   return badges;
 }
+
+// ---------- Glücksrad ----------
+// Feld i liegt mit seiner Mitte bei i × 360°/n im Uhrzeigersinn, der Pfeil steht fest oben.
+
+/** Feld unter dem Pfeil, wenn das Rad um turn Grad im Uhrzeigersinn gedreht ist */
+export function segmentAt(turn, n) {
+  const under = ((-turn % 360) + 360) % 360;
+  return Math.round((under * n) / 360) % n;
+}
+
+/** Zieldrehung: jeder Spieler gleich wahrscheinlich, 5 bis 7 Umdrehungen, nie genau auf einer Grenze */
+export function spinTarget(from, n, random = Math.random) {
+  const field = Math.floor(random() * n);
+  const inside = (random() - 0.5) * 0.8;
+  const stop = -((field + inside) * 360) / n;
+  const rest = (((stop - from) % 360) + 360) % 360;
+  return from + 360 * (5 + Math.floor(random() * 2)) + rest;
+}

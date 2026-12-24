@@ -3,6 +3,7 @@ import { icon } from './icons.js';
 import { lockGestures, haptic } from './native.js';
 import { calm, animate, press, pop, plop, appear, shake, countUp, sparkle, confetti, fireworks } from './fx.js';
 import { makePhoto } from './photo.js';
+import { wheelHtml, spinWheel, soundOn, soundOff, tickSound } from './wheel.js';
 import { makeCard, shareImage } from './share.js';
 import { VERSION, BUILD } from './version.js';
 
@@ -25,10 +26,11 @@ const state = {
   active: store.get('active', null),   // laufendes Spiel
   games: store.get('games', []),       // beendete Spiele, neuestes zuerst
   config: store.get('config', { count: 2, names: [], target: 100 }),
-  settings: { theme: 'auto', haptics: true, malus: true, ...store.get('settings', {}) },
+  settings: { theme: 'auto', haptics: true, malus: true, sound: true, ...store.get('settings', {}) },
   photos: store.get('photos', {}),     // Profilfotos je Name, gelten so auch im Verlauf und in der Rangliste
   profiles: store.get('profiles', {}), // Emoji und Lieblingsfarbe je Name: { emoji, color, face: 'photo' | 'emoji' }
   slot: null,                          // Spielerplatz, dessen Avatar gerade ausgesucht wird
+  pending: null,                       // Spiel, für das gerade der Startspieler ausgelost wird: { players, target, from, starter }
   screen: 'home',
   selected: null,                      // Spieler, dessen Punkte gerade eingetippt werden
 };
@@ -181,6 +183,14 @@ const screens = {
       <div id="foot">${foot()}</div>`;
   },
 
+  spin() {
+    const list = state.pending.players.map((p) => ({ name: p.name, label: esc(p.name), color: COLORS[p.color % COLORS.length], face: wheelFace(p.name) }));
+    return `${topbar('', round('spin-back', 'left', 'Zurück'))}
+      <div class="ask" id="ask" aria-live="polite"><h1>Wer beginnt?</h1><p>Dreht das Glücksrad für die Startspieler-Auswahl</p></div>
+      <div class="stage">${wheelHtml(list)}</div>
+      <footer><button class="btn deep" id="spin-main" data-act="spin">GLÜCKSRAD DREHEN</button><button class="btn light" id="spin-more" data-act="spin-skip">Überspringen</button></footer>`;
+  },
+
   end() {
     const g = state.games[0];
     const names = winners(g);
@@ -329,6 +339,13 @@ async function savePhoto(file, i) {
   setProfile(i, { face: 'photo' });
 }
 
+/** Ohne Emoji und Foto (alte Einträge) steht der Anfangsbuchstabe auf dem Rad */
+function wheelFace(name) {
+  const photo = state.photos[photoKey(name)];
+  const profile = state.profiles[photoKey(name)];
+  return usesPhoto(photo, profile) || profile?.emoji ? face(photo, profile) : `<span class="letter">${esc([...name][0].toUpperCase())}</span>`;
+}
+
 // ---------- Teile der Spielrunde ----------
 function chips() {
   const { players, draft } = state.active;
@@ -343,7 +360,8 @@ function cards() {
   return g.players.map((p, i) => {
     const bad = malus && g.draft.finisher === i;
     const text = g.draft.raw[i];
-    return `<button class="player ${bad ? 'malus' : ''}" style="${color(p)}" data-act="score" data-i="${i}" aria-label="Punkte für ${esc(p.name)}: ${text || 'leer'}">${avatar(p.name)}
+    const first = g.starter === i && !g.rounds.length;
+    return `<button class="player ${bad ? 'malus' : ''} ${first ? 'first' : ''}" style="${color(p)}" data-act="score" data-i="${i}" aria-label="Punkte für ${esc(p.name)}: ${text || 'leer'}${first ? ', fängt an' : ''}">${first ? '<em class="starts">🎲 Fängt an!</em>' : ''}${avatar(p.name)}
       <span class="grow"><b>${esc(p.name)}</b><span class="sum">Gesamt <strong>${num(sums[i])}</strong></span>${bad ? `<small>Malus x2 angewendet!<br>Angepasst: <strong>${raw[i] * 2}</strong></small>` : ''}</span>
       <span class="box ${state.selected === i ? 'sel' : ''} ${text ? '' : 'none'}"><span>${text ? num(text) : '0'}</span></span></button>`;
   });
@@ -536,12 +554,13 @@ function roundTable(g) {
 }
 
 function settingsSheet() {
-  const { theme, haptics, malus } = state.settings;
+  const { theme, haptics, malus, sound } = state.settings;
   openSheet(`<h2>Einstellungen</h2>
     <div class="label">Erscheinungsbild</div>
     <div class="segment">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, t]) => `<button class="${k === theme ? 'on' : ''}" aria-pressed="${k === theme}" data-act="theme" data-t="${k}">${t}</button>`).join('')}</div>
     <button class="row" data-act="malus" role="switch" aria-checked="${malus}"><span>Malus ×2<small>Wer die Runde beendet und nicht allein die wenigsten Punkte hat, bekommt Pluspunkte doppelt. Gilt ab der nächsten bestätigten Runde.</small></span><i class="switch ${malus ? 'on' : ''}"></i></button>
     <button class="row" data-act="haptics" role="switch" aria-checked="${haptics}">Haptik beim Tippen<i class="switch ${haptics ? 'on' : ''}"></i></button>
+    <button class="row" data-act="sound" role="switch" aria-checked="${sound}">Tick-Ton am Glücksrad<i class="switch ${sound ? 'on' : ''}"></i></button>
     <button class="row red" data-act="wipe">Alle Spiele löschen</button>
     <button class="btn plain" data-act="close-sheet">Fertig</button>
     <p class="version">SkyoScore ${VERSION} · Inoffizielle App, alle Daten bleiben auf diesem Gerät</p>`);
@@ -550,7 +569,7 @@ function settingsSheet() {
 /** Nur Schalter und Auswahl nachziehen – das Fenster selbst bleibt ruhig stehen */
 function updateSettings() {
   store.set('settings', state.settings);
-  for (const key of ['malus', 'haptics']) {
+  for (const key of ['malus', 'haptics', 'sound']) {
     const row = $(`[data-act="${key}"]`, openedSheet());
     row.setAttribute('aria-checked', state.settings[key]);
     $('.switch', row).classList.toggle('on', state.settings[key]);
@@ -586,10 +605,42 @@ function runSplash() {
 }
 
 // ---------- Spielablauf ----------
-function startGame(players, target) {
-  state.active = { id: Date.now().toString(36), startedAt: Date.now(), target, players, rounds: [], draft: newDraft(players.length) };
+function startGame({ players, target, starter = null }) {
+  state.active = { id: Date.now().toString(36), startedAt: Date.now(), target, players, starter, rounds: [], draft: newDraft(players.length) };
   saveActive();
+  state.pending = null;
   go('game');
+}
+
+/** Erst wird ausgelost, wer beginnt. Das alte Spiel bleibt erhalten, bis das neue wirklich startet. */
+function drawStarter(players, target, from) {
+  state.pending = { players, target, from };
+  go('spin');
+}
+function lockSpin(on) {
+  const main = $('main.spin:not([inert])');
+  main.classList.toggle('spinning', on);
+  main.querySelectorAll('button').forEach((b) => { b.disabled = on; });
+}
+function showStarter(i) {
+  const p = state.pending.players[i];
+  state.pending.starter = i;
+  lockSpin(false);
+  soundOff();
+  haptic(state.settings.haptics, true);
+  const main = $('main.spin:not([inert])');
+  main.classList.add('drawn');
+  $('.hub', main).disabled = true; // damit ein Tippen aus Versehen das Ergebnis nicht verwirft
+  main.querySelectorAll('.wheel path').forEach((el, k) => el.classList.toggle('win', k === i));
+  main.querySelectorAll('.field').forEach((el, k) => el.classList.toggle('win', k === i));
+  animate($('path.win', main), [1, 1.45, 1, 1.45, 1, 1.45, 1].map((b) => ({ filter: `brightness(${b})` })), { duration: 1300, easing: 'ease-in-out' });
+  pop($('.field.win .wface > *', main), 1.35);
+  $('#ask').innerHTML = `<div class="starter" style="${color(p)}">${avatar(p.name)}<b>${esc(p.name)} fängt an!</b></div>`;
+  plop($('.starter'));
+  confetti(COLORS);
+  sparkle($('.starter'));
+  Object.assign($('#spin-main'), { textContent: 'SPIEL STARTEN' }).dataset.act = 'spin-start';
+  Object.assign($('#spin-more'), { textContent: 'Nochmal drehen' }).dataset.act = 'spin';
 }
 
 /** Letzte Runde wieder zum Bearbeiten öffnen */
@@ -654,7 +705,7 @@ const actions = {
     if (state.active && !(await ask('Neues Spiel starten?', 'Das laufende Spiel wird dabei verworfen.', 'Neu starten', true))) return;
     // Wer noch nichts ausgesucht hat, behält den Vorschlag; Lieblingsfarben anderer bleiben unberührt
     list.forEach((s, i) => { if (!slotProfile(i)) setProfile(i, {}); });
-    startGame(players, target);
+    drawStarter(players, target, 'config');
   },
 
   finisher(d) {
@@ -721,8 +772,32 @@ const actions = {
 
   again() {
     const g = state.games[0];
-    startGame(g.players, g.target);
+    drawStarter(g.players, g.target, 'end');
   },
+
+  spin() {
+    const main = $('main.spin:not([inert])');
+    if (main.classList.contains('spinning')) return;
+    main.classList.remove('drawn');
+    main.querySelectorAll('.win').forEach((el) => el.classList.remove('win'));
+    if (state.pending.starter != null) $('#ask').innerHTML = '<h1>Wer beginnt?</h1><p>Das Rad dreht sich …</p>';
+    state.pending.starter = null;
+    lockSpin(true);
+    if (state.settings.sound) soundOn();
+    let last = 0;
+    spinWheel(main, state.pending.players.length, {
+      tick() {
+        if (state.settings.sound) tickSound();
+        if (performance.now() - last < 60) return; // bei vollem Tempo nicht dauernd vibrieren
+        last = performance.now();
+        haptic(state.settings.haptics);
+      },
+      done: showStarter,
+    });
+  },
+  'spin-start': () => startGame(state.pending),
+  'spin-skip': () => startGame({ ...state.pending, starter: null }),
+  'spin-back': () => go(state.pending.from, true),
   reopen() {
     const { endedAt, ...g } = state.games[0];
     reopenLastRound(g);
@@ -775,6 +850,10 @@ const actions = {
   },
   malus() {
     state.settings.malus = !state.settings.malus;
+    updateSettings();
+  },
+  sound() {
+    state.settings.sound = !state.settings.sound;
     updateSettings();
   },
   haptics() {

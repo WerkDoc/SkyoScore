@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseScore, hasMalus, makeRound, totals, ranking, isOver, winners, leaderboard, records, comment, funBadges } from '../js/logic.js';
+import { parseScore, hasMalus, makeRound, totals, ranking, isOver, winners, leaderboard, records, comment, funBadges, segmentAt, spinTarget } from '../js/logic.js';
 
 const game = (names, rounds, target = 100) => ({
   target, players: names.map((name, color) => ({ name, color })), rounds: rounds.map(([raw, f]) => makeRound(raw, f)),
@@ -100,4 +100,29 @@ test('Spaß-Abzeichen', () => {
   ]);
   assert.deepEqual(funBadges(play('a', ['A', 'B'], [[[5, 100]]])).map((b) => b.title), ['Kämpferherz', 'Kämpferherz']);
   assert.deepEqual(funBadges(play('a', ['A', 'B'], [])), []);
+});
+
+test('Glücksrad: Feld unter dem Pfeil', () => {
+  assert.deepEqual([0, 90, 180, 270, 360, 44, 46, -46].map((t) => segmentAt(t, 4)), [0, 3, 2, 1, 0, 0, 3, 1]);
+});
+
+test('Glücksrad: gezogenes und angezeigtes Feld stimmen überein, alle gleich oft', () => {
+  for (let n = 2; n <= 8; n++) {
+    const hits = Array(n).fill(0);
+    let from = 0;
+    for (let k = 0; k < 4000; k++) {
+      const draws = [(k % n + 0.5) / n, Math.random(), Math.random()];
+      let i = 0;
+      const to = spinTarget(from, n, () => draws[i++]);
+      assert.equal(segmentAt(to, n), k % n);
+      assert.equal(segmentAt(to % 360, n), k % n);
+      assert.ok(to - from >= 1800 && to - from < 2520);
+      // Abstand zur nächsten Feldgrenze: mindestens 10 % eines Feldes
+      const pos = ((((-to % 360) + 360) % 360) * n) / 360;
+      assert.ok(Math.abs(pos - Math.round(pos)) < 0.401);
+      hits[segmentAt(spinTarget(from, n), n)]++;
+      from = to % 360;
+    }
+    assert.ok(Math.min(...hits) > (4000 / n) * 0.75, `${n} Spieler: ${hits}`);
+  }
 });
