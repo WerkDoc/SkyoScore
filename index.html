@@ -21,10 +21,6 @@
         try { t = JSON.parse(localStorage.getItem('skyo-settings')).theme; } catch (e) {}
         var dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-        // Statusleiste in Splash-Farbe: Meta-Tag neu einsetzen, damit iOS es sicher übernimmt
-        document.documentElement.style.setProperty('--bar', '#55c2f9');
-        var old = document.querySelector('meta[name=theme-color]');
-        old.replaceWith(old.cloneNode());
       })();
     </script>
     <link rel="stylesheet" href="./css/app.css" />
@@ -56,6 +52,7 @@
       <div class="sp-foot"><span></span><span>© SkyoScore</span><span id="sp-version"></span></div>
     </div>
     <script>window.splashStart = performance.now();</script>
+    <div id="bar" aria-hidden="true"></div>
     <div id="app"></div>
     <div id="layer"></div>
     <input id="photo" type="file" accept="image/*" hidden aria-label="Profilfoto auswählen" />

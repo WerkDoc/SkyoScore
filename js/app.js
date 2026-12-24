@@ -607,13 +607,15 @@ function applyTheme() {
   applyBar();
 }
 
-/** Statusleiste in der Farbe, die oben auf der Seite zu sehen ist (iOS richtet sich nach theme-color und Seitenhintergrund) */
+/** Statusleiste in der Farbe, die oben auf der Seite zu sehen ist. iOS 26 liest sie aus festen Elementen am oberen Rand (#splash, sonst #bar), ältere Geräte aus theme-color. */
 function applyBar() {
   const dark = document.documentElement.dataset.theme === 'dark';
   let bar = dark ? '#12161d' : '#ffffff';
   if (state.screen === 'spin') bar = dark ? '#1a2a3e' : '#dcf1fd';
-  if ($('#splash:not(.gone)')) bar = '#55c2f9';
   document.documentElement.style.setProperty('--bar', bar);
+  const strip = $('#bar');
+  strip.replaceWith(strip.cloneNode()); // iOS merkt sich die Farbe je Element → neues Element, neue Farbe
+  if ($('#splash:not(.gone)')) bar = '#55c2f9';
   const old = $('meta[name=theme-color]');
   if (old.content === bar) return;
   const meta = old.cloneNode();
@@ -630,6 +632,7 @@ function hideSplash() {
   if (!el) return;
   leave(el, 'gone', 380);
   applyTheme();
+  setTimeout(applyBar, 420); // noch einmal, wenn der blaue Splash wirklich weg ist
 }
 function runSplash() {
   $('#sp-version').textContent = `Version ${VERSION}`;

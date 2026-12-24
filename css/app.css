@@ -27,7 +27,7 @@ img, svg { -webkit-user-drag: none; pointer-events: none; }
 input { -webkit-user-select: text; user-select: text; }
 
 body {
-  position: fixed; inset: 0; background: var(--bar, var(--bg)); color: var(--text);
+  position: relative; background: var(--bar, var(--bg)); color: var(--text); /* nicht fixed: sonst merkt sich iOS 26 die erste Farbe für die Statusleiste */
   font: 500 17px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -42,6 +42,8 @@ button:disabled { opacity: .4; pointer-events: none; }
 i { font-style: normal; display: flex; }
 i.blue { color: var(--blue); } i.gold { color: var(--gold); }
 
+/* Aus diesem Streifen (5 px sichtbar) nimmt iOS 26 die Farbe der Statusleiste; Maße nicht verkleinern */
+#bar { position: fixed; z-index: 5; top: -7px; left: 0; width: 100%; height: 12px; background-color: var(--bar, var(--bg)); pointer-events: none; }
 #app { position: relative; height: 100%; overflow: hidden; }
 .screen {
   position: absolute; inset: 0; background-color: var(--bg); display: flex; flex-direction: column; max-width: 520px; margin: 0 auto; padding-top: calc(var(--safe-t) + 14px);
@@ -293,7 +295,7 @@ tfoot td { border: 0; font-weight: 900; }
 #splash {
   --u: calc(min(100vw, 56.25vh, 560px) / 100);
   position: fixed; inset: 0; z-index: 30; overflow: hidden; color: #fff;
-  background: linear-gradient(165deg, #55c2f9 0%, #4db0f5 45%, #3f92ee 75%, #2f74e6 100%);
+  background: #55c2f9 linear-gradient(165deg, #55c2f9 0%, #4db0f5 45%, #3f92ee 75%, #2f74e6 100%); /* Vollfarbe für die Statusleiste */
 }
 #splash.gone { animation: sp-out .36s ease both; pointer-events: none; }
 /* Oben laufen die Strahlen in die Farbe der Statusleiste aus, damit keine Kante zu sehen ist */

@@ -14,7 +14,7 @@
 - Avatare: `skyo-profiles` (Name → `{ emoji, color, face }`). Im Spiel gilt die Farbe aus `players`, weil doppelte Lieblingsfarben je Spiel ausweichen. Alte Einträge ohne Profil zeigen das neutrale Symbol.
 - Rekorde, Serien und Abzeichen werden immer aus `skyo-games` berechnet und nicht extra gespeichert, so stimmen sie auch nach Korrigieren und Löschen.
 - Glücksrad: `js/wheel.js`; das Ergebnis liest `segmentAt` aus der sichtbaren Endstellung ab. `state.pending` hält das neue Spiel, bis es startet; der Startspieler steht als `starter` im Spiel (Index oder null, fehlt bei alten Spielen).
-- Statusleiste: `applyBar()` setzt theme-color und `--bar` (Seitenhintergrund) passend zur Seite. `status-bar-style` muss `default` bleiben, `black-translucent` kürzt die App unter iOS 26 unten.
+- Statusleiste: iOS 26 ignoriert theme-color und liest die Farbe aus festen Elementen am oberen Rand: beim Start `#splash`, danach der Streifen `#bar`. Die Farbe eines Elements merkt es sich, deshalb ersetzt `applyBar()` den Streifen bei jedem Wechsel durch eine Kopie. `body` darf nicht `position: fixed` sein. `status-bar-style` muss `default` bleiben, `black-translucent` kürzt die App unter iOS 26 unten.
 - Teilen-Bild: `js/share.js` (Canvas → PNG, Web Share API, sonst Download).
 - Effekte: `js/fx.js` (Partikel auf `<canvas>`, Hüpfer, Hochzählen). Sie dürfen nie die Eingabe aufhalten und müssen bei `prefers-reduced-motion` entfallen (`calm`).
 
