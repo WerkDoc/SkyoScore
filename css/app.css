@@ -27,7 +27,7 @@ img, svg { -webkit-user-drag: none; pointer-events: none; }
 input { -webkit-user-select: text; user-select: text; }
 
 body {
-  position: fixed; inset: 0; background: var(--bg); color: var(--text);
+  position: fixed; inset: 0; background: var(--bar, var(--bg)); color: var(--text);
   font: 500 17px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -292,6 +292,8 @@ tfoot td { border: 0; font-weight: 900; }
   background: linear-gradient(165deg, #55c2f9 0%, #4db0f5 45%, #3f92ee 75%, #2f74e6 100%);
 }
 #splash.gone { animation: sp-out .36s ease both; pointer-events: none; }
+/* Oben laufen die Strahlen in die Farbe der Statusleiste aus, damit keine Kante zu sehen ist */
+#splash::after { content: ''; position: absolute; inset: 0 0 auto; height: 20vh; background: linear-gradient(#55c2f9, rgba(85, 194, 249, 0)); }
 .sp-rays, .sp-glow { position: absolute; left: 50%; top: calc(50% - 23 * var(--u)); }
 .sp-rays { width: 240vmax; height: 240vmax; margin: -120vmax; background: repeating-conic-gradient(rgba(255, 255, 255, .24) 0 9deg, transparent 9deg 18deg);
   -webkit-mask-image: radial-gradient(closest-side, #000 12%, transparent 58%); mask-image: radial-gradient(closest-side, #000 12%, transparent 58%); animation: sp-turn 4.5s linear both; }

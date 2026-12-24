@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>SkyoScore</title>
     <meta name="description" content="Punktezähler für Skyjo: Punkte eintragen, Malus und Rangliste rechnet die App" />
-    <meta name="theme-color" content="#55bdf8" />
+    <meta name="theme-color" content="#55c2f9" />
     <meta name="format-detection" content="telephone=no" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -21,6 +21,10 @@
         try { t = JSON.parse(localStorage.getItem('skyo-settings')).theme; } catch (e) {}
         var dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        // Statusleiste in Splash-Farbe: Meta-Tag neu einsetzen, damit iOS es sicher übernimmt
+        document.documentElement.style.setProperty('--bar', '#55c2f9');
+        var old = document.querySelector('meta[name=theme-color]');
+        old.replaceWith(old.cloneNode());
       })();
     </script>
     <link rel="stylesheet" href="./css/app.css" />

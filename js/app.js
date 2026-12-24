@@ -109,6 +109,7 @@ function go(screen, back = screen === 'home') {
   const old = app.lastElementChild;
   state.screen = screen;
   state.selected = null;
+  applyBar();
   if (!old || calm.matches) return render();
   for (const el of [...app.children]) if (el !== old) el.remove(); // Rest eines noch laufenden Wechsels
   // Bei schnellem Tippen von der aktuellen Stelle aus weitergleiten statt zu springen
@@ -585,7 +586,21 @@ function applyTheme() {
   const { theme } = state.settings;
   const dark = theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  if (!$('#splash:not(.gone)')) $('meta[name=theme-color]').content = dark ? '#12161d' : '#ffffff';
+  applyBar();
+}
+
+/** Statusleiste in der Farbe, die oben auf der Seite zu sehen ist (iOS richtet sich nach theme-color und Seitenhintergrund) */
+function applyBar() {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  let bar = dark ? '#12161d' : '#ffffff';
+  if (state.screen === 'spin') bar = dark ? '#1a2a3e' : '#dcf1fd';
+  if ($('#splash:not(.gone)')) bar = '#55c2f9';
+  document.documentElement.style.setProperty('--bar', bar);
+  const old = $('meta[name=theme-color]');
+  if (old.content === bar) return;
+  const meta = old.cloneNode();
+  meta.content = bar;
+  old.replaceWith(meta); // nur den Wert zu ändern, übernimmt iOS nicht immer
 }
 
 // ---------- Splashscreen ----------
