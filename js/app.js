@@ -1,8 +1,9 @@
-import { MAX_SCORE, MIN_SCORE, parseScore, hasMalus, makeRound, totals, ranking, isOver, winners, leaderboard } from './logic.js';
+import { MAX_SCORE, MIN_SCORE, parseScore, hasMalus, makeRound, totals, ranking, isOver, winners, leaderboard, records, comment, funBadges } from './logic.js';
 import { icon } from './icons.js';
 import { lockGestures, haptic } from './native.js';
 import { calm, animate, press, pop, plop, appear, shake, countUp, sparkle, confetti, fireworks } from './fx.js';
 import { makePhoto } from './photo.js';
+import { makeCard, shareImage } from './share.js';
 import { VERSION, BUILD } from './version.js';
 
 // ---------- Speicher ----------
@@ -17,6 +18,8 @@ const store = {
 };
 
 const COLORS = ['#2ecc71', '#3498db', '#f1c40f', '#e74c3c', '#9b59b6', '#e67e22', '#1abc9c', '#e84393'];
+const COLOR_NAMES = ['Grün', 'Blau', 'Gelb', 'Rot', 'Lila', 'Orange', 'Türkis', 'Pink'];
+const EMOJIS = ['🦊', '🦁', '🐼', '🐸', '🚀', '🦄', '🐱', '🐶', '🐙', '⭐', '🐵', '🐯', '🐰', '🐨', '🦖', '🐝', '🦋', '🐬', '🍀', '⚽'];
 
 const state = {
   active: store.get('active', null),   // laufendes Spiel
@@ -24,7 +27,8 @@ const state = {
   config: store.get('config', { count: 2, names: [], target: 100 }),
   settings: { theme: 'auto', haptics: true, malus: true, ...store.get('settings', {}) },
   photos: store.get('photos', {}),     // Profilfotos je Name, gelten so auch im Verlauf und in der Rangliste
-  photoSlot: null,                     // Spielerplatz, für den gerade ein Foto gewählt wird
+  profiles: store.get('profiles', {}), // Emoji und Lieblingsfarbe je Name: { emoji, color, face: 'photo' | 'emoji' }
+  slot: null,                          // Spielerplatz, dessen Avatar gerade ausgesucht wird
   screen: 'home',
   selected: null,                      // Spieler, dessen Punkte gerade eingetippt werden
 };
@@ -42,19 +46,24 @@ const num = (n) => String(n).replace('-', '−');
 const date = (ts) => new Date(ts).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const photoKey = (name) => `@${name.trim().toLocaleLowerCase('de')}`;
-const face = (photo) => (photo ? `<img src="${esc(photo)}" alt="" decoding="sync">` : icon('user'));
-const avatar = (name, extra = '') => `<span class="avatar">${face(state.photos[photoKey(name)])}${extra}</span>`;
+// Foto, sonst Emoji, sonst (alte Einträge) das neutrale Symbol
+const usesPhoto = (photo, profile) => !!photo && profile?.face !== 'emoji';
+const face = (photo, profile) => (usesPhoto(photo, profile) ? `<img src="${esc(photo)}" alt="" decoding="sync">`
+  : profile?.emoji ? `<span class="emo">${esc(profile.emoji)}</span>` : icon('user'));
+const avatar = (name, extra = '') => `<span class="avatar">${face(state.photos[photoKey(name)], state.profiles[photoKey(name)])}${extra}</span>`;
 // Wer die Runde beendet hat, zählt nur, wenn mit Malus gespielt wird
 const finisherOf = (g) => (state.settings.malus ? g.draft.finisher : null);
 const newDraft = (n) => ({ finisher: null, raw: Array(n).fill('') });
 
 let toastTimer = 0;
-function toast(text) {
+function toast(text, gold = false) {
   const el = $('#toast');
   el.textContent = text;
+  el.classList.toggle('gold', gold);
   el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  if (gold) animate(el, [0.6, 1.1, 1].map((s) => ({ transform: `translate(-50%, 0) scale(${s})` })), { duration: 380, easing: 'ease-out' });
 }
 
 // ---------- Fenster von unten ----------
@@ -145,12 +154,13 @@ const screens = {
 
   config() {
     const { count, names, target } = state.config;
+    const list = slots();
     return `${topbar('Konfiguration', round('home', 'x', 'Schließen'))}
       <div class="scroll">
         <div class="label">Anzahl Spieler <span class="pill">2–8 Spieler</span></div>
         <div class="counts">${[2, 3, 4, 5, 6, 7, 8].map((n) => `<button class="${n === count ? 'on' : ''}" aria-pressed="${n === count}" data-act="count" data-n="${n}">${n}</button>`).join('')}</div>
         <div class="label">Spielernamen</div>
-        ${Array.from({ length: count }, (_, i) => `<div class="name" style="${color({ color: i })}"><button class="avatar" data-act="photo" data-i="${i}" aria-label="Foto für Spieler ${i + 1}">${slotFace(i)}</button>
+        ${Array.from({ length: count }, (_, i) => `<div class="name" style="${color(list[i])}"><button class="avatar" data-act="avatar" data-i="${i}" aria-label="Avatar und Farbe für Spieler ${i + 1}">${slotFace(list[i])}</button>
           <label><input data-name="${i}" value="${esc(names[i] || '')}" placeholder="Spieler ${i + 1}" aria-label="Name Spieler ${i + 1}" maxlength="14" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="${i < count - 1 ? 'next' : 'done'}">${icon('pencil')}</label></div>`).join('')}
         <div class="label">Spiel-Einstellungen</div>
         <div class="panel">
@@ -175,8 +185,11 @@ const screens = {
     const g = state.games[0];
     const names = winners(g);
     return `<div class="scroll">
-        <div class="win">${icon('trophy')}<h1>${esc(names.join(' & '))}</h1><p>${names.length > 1 ? 'teilen sich den Sieg!' : 'gewinnt das Spiel!'}</p></div>
-        ${rankRows(g)}
+        <div class="win"><div class="champs">${ranking(g).filter((r) => r.rank === 1).map((r) => `<div style="${color(r)}"><i>👑</i>${avatar(r.name)}</div>`).join('')}</div>
+          <h1>${esc(names.join(' & '))}</h1><p>${names.length > 1 ? 'teilen sich den Sieg!' : 'gewinnt das Spiel!'}</p>
+          <button class="share" data-act="share" data-id="${g.id}">${icon('share')} Ergebnis teilen</button></div>
+        ${rankRows(g, true)}
+        ${badgeRows(g)}
         <div class="label">Alle Runden</div>${roundTable(g)}
       </div>
       <footer><button class="btn primary" data-act="again">NOCHMAL SPIELEN ${icon('play')}</button>
@@ -192,31 +205,115 @@ const screens = {
   board() {
     const people = leaderboard(state.games);
     return `${topbar('Rangliste', round('home', 'left', 'Zurück'))}<div class="scroll">${people.length
-      ? people.map((p, i) => `<div class="rank ${i === 0 ? 'first' : ''}" style="${color(p)}">${avatar(p.name, `<em>${i + 1}</em>`)}<div class="grow"><div class="line"><b>${esc(p.name)}</b><strong>${plural(p.wins, 'Sieg', 'Siege')}</strong></div>
+      ? people.map((p, i) => `<button class="rank ${i === 0 ? 'first' : ''}" data-act="person" data-key="${esc(p.key)}" style="${color(personColor(p))}">${avatar(p.name, `<em>${i + 1}</em>`)}<div class="grow"><div class="line"><b>${esc(p.name)}</b><strong>${plural(p.wins, 'Sieg', 'Siege')}</strong></div>
           <div class="bar"><i style="transform:scaleX(${p.wins / p.games})"></i></div>
-          <small>${plural(p.games, 'Spiel', 'Spiele')} · Ø ${num(p.average.toLocaleString('de-DE', { maximumFractionDigits: 1 }))} Pkt · Bestwert ${num(p.best)}</small></div></div>`).join('')
+          <small>${plural(p.games, 'Spiel', 'Spiele')} · Ø ${num(p.average.toLocaleString('de-DE', { maximumFractionDigits: 1 }))} Pkt · Bestwert ${num(p.best)}${p.streak > 1 ? ` · 🔥 ${p.streak} Siege in Folge` : ''}</small></div>${icon('right')}</button>`).join('')
       : empty('trophy', 'Noch keine Rangliste', 'Spielt eine Partie zu Ende, dann geht es hier los.')}</div>`;
   },
 };
 
-// ---------- Profilfotos ----------
+// ---------- Avatare ----------
 const defaultName = (i) => `Spieler ${i + 1}`;
 const slotName = (i) => (state.config.names[i] || '').trim() || defaultName(i);
-// Wer erst das Foto und dann den Namen eingibt, soll das Foto dabei nicht verlieren
-const slotPhoto = (i) => state.photos[photoKey(slotName(i))] || state.photos[photoKey(defaultName(i))];
-const slotFace = (i) => `${face(slotPhoto(i))}<i class="cam">${icon('camera')}</i>`;
-const updateFace = (i) => { const el = $(`[data-act="photo"][data-i="${i}"]`); if (el) el.innerHTML = slotFace(i); };
+// Wer erst den Avatar und dann den Namen eingibt, soll ihn dabei nicht verlieren
+const slotValue = (map, i) => map[photoKey(slotName(i))] || map[photoKey(defaultName(i))];
+const slotPhoto = (i) => slotValue(state.photos, i);
+const slotProfile = (i) => slotValue(state.profiles, i);
+const slotFace = (s) => `${face(s.photo, s)}<i class="cam">${icon('pencil')}</i>`;
 
-/** Fotos von „Spieler 1“ usw. auf den eingegebenen Namen übertragen */
-function adoptPhotos() {
-  for (let i = 0; i < state.config.count; i++) {
-    const from = photoKey(defaultName(i));
-    const to = photoKey(slotName(i));
-    if (from === to || !state.photos[from] || state.photos[to]) continue;
-    state.photos[to] = state.photos[from];
-    delete state.photos[from];
-    store.set('photos', state.photos);
+/** Alle Plätze mit Emoji und Farbe. Jede Farbe gibt es nur einmal: Wer weiter oben steht, behält seine Lieblingsfarbe. */
+function slots() {
+  const list = Array.from({ length: state.config.count }, (_, i) => ({ i, name: slotName(i), photo: slotPhoto(i), ...slotProfile(i) }));
+  const colors = new Set();
+  for (const s of list) {
+    if (s.color == null || colors.has(s.color)) s.color = null; else colors.add(s.color);
   }
+  const emojis = new Set(list.map((s) => s.emoji));
+  const free = (all, used, i) => {
+    const pick = [...all.slice(i), ...all].find((x) => !used.has(x));
+    used.add(pick);
+    return pick;
+  };
+  for (const s of list) {
+    s.color ??= free([...COLORS.keys()], colors, s.i);
+    s.emoji ??= free(EMOJIS, emojis, s.i);
+  }
+  return list;
+}
+
+function setProfile(i, patch) {
+  const { emoji, color: c, face: f } = { ...slots()[i], ...slotProfile(i), ...patch };
+  state.profiles[photoKey(slotName(i))] = { emoji, color: c, face: f };
+  store.set('profiles', state.profiles);
+  if (state.screen === 'config') updateNames();
+}
+
+/** Ist die Farbe schon vergeben, tauschen die beiden */
+function pickColor(i, c) {
+  const list = slots();
+  for (const s of list) {
+    if (s.i === i) continue;
+    if (s.color === c) setProfile(s.i, { color: list[i].color });
+    else if (slotProfile(s.i)?.color === c) setProfile(s.i, { color: s.color }); // war hier schon ausgewichen
+  }
+  setProfile(i, { color: c });
+}
+
+/** Farben und Avatare in der Konfiguration nachziehen, ohne die Namensfelder anzufassen */
+function updateNames() {
+  const list = slots();
+  document.querySelectorAll('main:not([inert]) .name').forEach((row, i) => {
+    row.style.setProperty('--c', COLORS[list[i].color]);
+    const el = $('.avatar', row);
+    const html = slotFace(list[i]);
+    if (el.drawn !== html) { el.innerHTML = html; el.drawn = html; }
+  });
+}
+
+/** Fotos und Avatare von „Spieler 1“ usw. auf den eingegebenen Namen übertragen */
+function adoptProfiles() {
+  for (const key of ['photos', 'profiles']) {
+    const map = state[key];
+    for (let i = 0; i < state.config.count; i++) {
+      const from = photoKey(defaultName(i));
+      const to = photoKey(slotName(i));
+      if (from === to || !map[from] || map[to]) continue;
+      map[to] = map[from];
+      delete map[from];
+      store.set(key, map);
+    }
+  }
+}
+
+function avatarSheet() {
+  const s = slots()[state.slot];
+  openSheet(`<div class="who"><span class="avatar"></span><div class="grow"><h2>${esc(s.name)}</h2><p>Such dir ein Bild und eine Farbe aus</p></div></div>
+    <div class="faces">${s.photo ? `<button data-act="face" data-e="photo" aria-label="Eigenes Foto"><img src="${esc(s.photo)}" alt=""></button>` : ''}${EMOJIS.map((e, n) => `<button data-act="face" data-e="${n}">${e}</button>`).join('')}</div>
+    <div class="tints">${COLORS.map((c, n) => `<button data-act="tint" data-n="${n}" style="--c:${c}"></button>`).join('')}</div>
+    <button class="btn plain" data-act="photo-pick">${icon('camera')} ${s.photo ? 'Anderes Foto wählen' : 'Eigenes Foto wählen'}</button>
+    ${s.photo ? '<button class="btn plain red" data-act="photo-remove">Foto entfernen</button>' : ''}
+    <button class="btn primary" data-act="close-sheet">Fertig</button>`);
+  updateAvatarSheet(false);
+}
+function updateAvatarSheet(bounce = true) {
+  const root = openedSheet();
+  const list = slots();
+  const s = list[state.slot];
+  const chosen = usesPhoto(s.photo, s) ? 'photo' : String(EMOJIS.indexOf(s.emoji));
+  $('.who', root).style.setProperty('--c', COLORS[s.color]);
+  $('.who .avatar', root).innerHTML = face(s.photo, s);
+  for (const b of root.querySelectorAll('.faces button')) {
+    b.classList.toggle('on', b.dataset.e === chosen);
+    b.setAttribute('aria-pressed', b.dataset.e === chosen);
+  }
+  root.querySelectorAll('.tints button').forEach((b, n) => {
+    const owner = list.find((x) => x.color === n);
+    b.classList.toggle('on', n === s.color);
+    b.setAttribute('aria-pressed', n === s.color);
+    b.setAttribute('aria-label', `${COLOR_NAMES[n]}${owner && owner !== s ? `, tauschen mit ${owner.name}` : ''}`);
+    b.textContent = owner && owner !== s ? owner.emoji : '';
+  });
+  if (bounce) pop($('.who .avatar', root), 1.2);
 }
 
 async function savePhoto(file, i) {
@@ -227,8 +324,9 @@ async function savePhoto(file, i) {
   state.photos[key] = photo;
   if (!store.set('photos', state.photos)) {
     if (before) state.photos[key] = before; else delete state.photos[key];
+    return;
   }
-  updateFace(i);
+  setProfile(i, { face: 'photo' });
 }
 
 // ---------- Teile der Spielrunde ----------
@@ -340,9 +438,11 @@ function typeKey(k) {
 // ---------- Ranglisten und Tabellen ----------
 const share = (points, g) => Math.min(1, Math.max(0, points / g.target)); // Anteil an der Zielpunktzahl
 function rankRows(g, live = false) {
+  const best = live ? records(state.games, g) : [];
   return ranking(g).map((r) => `<div class="rank ${r.rank === 1 ? 'first' : ''}" style="${color(r)}">${avatar(r.name, `<em>${r.rank}</em>`)}<div class="grow"><div class="line"><b>${esc(r.name)}</b><strong>${num(r.total)}</strong></div>
-    <div class="bar ${live && r.total >= g.target * 0.8 ? 'hot' : ''}"><i style="transform:scaleX(${share(r.total, g)})"></i></div>
-    <small>${g.rounds.length ? `${signed(r.last)} letzte Runde` : 'Noch keine Runde gespielt'}</small></div></div>`).join('');
+    <div class="bar ${live && !isOver(g) && r.total >= g.target * 0.8 ? 'hot' : ''}"><i style="transform:scaleX(${share(r.total, g)})"></i></div>
+    <small><span>${g.rounds.length ? `${signed(r.last)} letzte Runde` : 'Noch keine Runde gespielt'}</span>${live && comment(g, r.index) ? `<span class="say">${comment(g, r.index)}</span>` : ''}</small>
+    ${best[r.index]?.length ? `<div class="rec"><b>Neuer Rekord! 🏆</b> ${best[r.index].join(' · ')}</div>` : ''}</div></div>`).join('');
 }
 
 /** Vom Stand vor der letzten Runde auf den neuen: Balken wachsen, Punkte zählen, Karten tauschen die Plätze */
@@ -350,10 +450,20 @@ function playRanking(root, g, delay) {
   if (calm.matches || !g.rounds.length) return;
   const before = ranking({ ...g, rounds: g.rounds.slice(0, -1) });
   const rows = [...root.querySelectorAll('.rank')];
-  const tops = rows.map((row) => row.offsetTop);
   const swap = delay + 350;
-  ranking(g).forEach((r, i) => {
+  const now = ranking(g);
+  // Karten können verschieden hoch sein: alte Lage aus der alten Reihenfolge aufaddieren
+  const tops = [];
+  before.reduce((y, b, k) => {
+    tops[k] = y;
+    const row = rows[now.findIndex((r) => r.index === b.index)];
+    return y + row.offsetHeight + 13;
+  }, rows[0].offsetTop);
+  now.forEach((r, i) => {
     const row = rows[i];
+    appear($('.say', row), swap);
+    const rec = $('.rec', row);
+    if (rec) animate(rec, [{ transform: 'scale(.5)', opacity: 0 }, { transform: 'scale(1.08)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: swap + 300, easing: 'ease-out', fill: 'backwards' });
     const place = before.findIndex((b) => b.index === r.index);
     const old = before[place];
     const badge = $('em', row);
@@ -361,7 +471,7 @@ function playRanking(root, g, delay) {
     animate($('.bar i', row), [{ transform: `scaleX(${share(old.total, g)})` }, { transform: `scaleX(${share(r.total, g)})` }], { duration: 600, delay, easing: 'ease-out', fill: 'backwards' });
     if (place !== i) {
       row.style.zIndex = place > i ? 2 : 1; // wer aufsteigt, gleitet obendrüber
-      animate(row, [{ transform: `translateY(${tops[place] - tops[i]}px)` }, { transform: 'none' }], { duration: 550, delay: swap, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'backwards' });
+      animate(row, [{ transform: `translateY(${tops[place] - row.offsetTop}px)` }, { transform: 'none' }], { duration: 550, delay: swap, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'backwards' });
     }
     // Platznummer erst beim Tausch umschalten
     badge.textContent = old.rank;
@@ -377,6 +487,45 @@ function playRanking(root, g, delay) {
       ], { duration: 520, easing: 'ease-out' });
     }, swap + 330);
   });
+}
+
+// ---------- Abzeichen, Rekorde, Teilen ----------
+function badgeRows(g) {
+  const list = funBadges(g);
+  return list.length ? `<div class="label">Abzeichen</div>${list.map((b) => {
+    const p = g.players[b.player];
+    return `<div class="badge" style="${color(p)}"><i>${b.icon}</i><div class="grow"><b>${b.title}</b><small>${esc(p.name)} · ${b.reason}</small></div>${avatar(p.name)}</div>`;
+  }).join('')}` : '';
+}
+/** Abzeichen ploppen auf, sobald sie ins Bild kommen */
+function revealBadges(root) {
+  if (calm.matches) return;
+  const seen = new IntersectionObserver((entries) => {
+    entries.filter((e) => e.isIntersecting).forEach((e, n) => {
+      seen.unobserve(e.target);
+      appear(e.target, n * 90);
+      animate($('i', e.target), [{ transform: 'scale(.2) rotate(-40deg)' }, { transform: 'scale(1.35) rotate(12deg)', offset: 0.6 }, { transform: 'none' }], { duration: 520, delay: n * 90 + 120, easing: 'ease-out', fill: 'backwards' });
+    });
+  }, { threshold: 0.4 });
+  root.querySelectorAll('.badge').forEach((el) => seen.observe(el));
+}
+const personColor = (p) => ({ color: state.profiles[photoKey(p.name)]?.color ?? p.color });
+
+let card = null; // zuletzt erstelltes Bild: { id, blob: Promise }
+function prepareCard(g) {
+  const badges = funBadges(g);
+  const names = winners(g);
+  const blob = makeCard({
+    headline: `🏆 ${names.join(' & ')} ${names.length > 1 ? 'gewinnen' : 'gewinnt'}!`,
+    info: `${date(g.endedAt)} · ${plural(g.rounds.length, 'Runde', 'Runden')} · Ziel ${g.target}`,
+    rows: ranking(g).map((r) => {
+      const photo = state.photos[photoKey(r.name)];
+      const profile = state.profiles[photoKey(r.name)];
+      return { rank: r.rank, name: r.name, total: num(r.total), color: COLORS[r.color % COLORS.length], photo: usesPhoto(photo, profile) ? photo : null, emoji: profile?.emoji, badges: badges.filter((b) => b.player === r.index) };
+    }),
+  });
+  blob.catch(() => {}); // gemeldet wird erst beim Teilen
+  card = { id: g.id, blob };
 }
 
 function roundTable(g) {
@@ -471,33 +620,40 @@ const actions = {
     document.querySelectorAll('.name').forEach((el, i) => { if (i >= before) appear(el, (i - before) * 50); });
   },
 
-  photo(d) {
-    state.photoSlot = Number(d.i);
-    if (!slotPhoto(state.photoSlot)) return $('#photo').click();
-    openSheet(`<h2>Profilfoto</h2><p>${esc(slotName(state.photoSlot))}</p>
-      <button class="btn primary" data-act="photo-pick">Anderes Foto wählen</button>
-      <button class="btn plain red" data-act="photo-remove">Foto entfernen</button>
-      <button class="btn plain" data-act="close-sheet">Abbrechen</button>`);
+  avatar(d) {
+    state.slot = Number(d.i);
+    avatarSheet();
+  },
+  face(d) {
+    setProfile(state.slot, d.e === 'photo' ? { face: 'photo' } : { face: 'emoji', emoji: EMOJIS[d.e] });
+    updateAvatarSheet();
+  },
+  tint(d) {
+    pickColor(state.slot, Number(d.n));
+    updateAvatarSheet();
   },
   'photo-pick'() {
     $('#photo').click(); // muss direkt beim Tippen passieren, sonst blockiert iOS die Auswahl
     closeSheet();
   },
   'photo-remove'() {
-    const i = state.photoSlot;
+    const i = state.slot;
     delete state.photos[photoKey(slotName(i))];
     delete state.photos[photoKey(defaultName(i))];
     store.set('photos', state.photos);
-    updateFace(i);
+    updateNames();
     closeSheet();
   },
 
   async start() {
     const { count, target } = state.config;
-    adoptPhotos();
-    const players = Array.from({ length: count }, (_, i) => ({ name: slotName(i), color: i }));
+    adoptProfiles();
+    const list = slots();
+    const players = list.map(({ name, color: c }) => ({ name, color: c }));
     if (new Set(players.map((p) => p.name.toLocaleLowerCase('de'))).size < count) return toast('Jeder Name darf nur einmal vorkommen');
     if (state.active && !(await ask('Neues Spiel starten?', 'Das laufende Spiel wird dabei verworfen.', 'Neu starten', true))) return;
+    // Wer noch nichts ausgesucht hat, behält den Vorschlag; Lieblingsfarben anderer bleiben unberührt
+    list.forEach((s, i) => { if (!slotProfile(i)) setProfile(i, {}); });
     startGame(players, target);
   },
 
@@ -529,7 +685,10 @@ const actions = {
     if (!isOver(g)) {
       saveActive();
       confetti(COLORS);
-      return go('game');
+      go('game');
+      const fresh = records(state.games, g).flatMap((list, i) => list.map((text) => `${g.players[i].name} – ${text}`));
+      if (fresh.length) toast(`Neuer Rekord! 🏆\n${fresh.join('\n')}`, true);
+      return;
     }
     const { draft, ...finished } = g;
     // Erst ins Archiv, dann das laufende Spiel entfernen – so geht bei einem Abbruch nichts verloren
@@ -540,6 +699,8 @@ const actions = {
     go('end');
     playRanking(app.lastElementChild, state.games[0], 450);
     fireworks($('.win h1', app.lastElementChild), COLORS);
+    revealBadges(app.lastElementChild);
+    setTimeout(() => prepareCard(state.games[0]), 2200); // nach dem Feuerwerk, damit beim Tippen alles bereit ist
   },
 
   async undo() {
@@ -574,10 +735,32 @@ const actions = {
 
   detail(d) {
     const g = state.games.find((x) => x.id === d.id);
-    openSheet(`<div class="sheet-head"><h2>${date(g.endedAt)}</h2><span class="pill">Ziel ${g.target}</span></div><div class="scroll">${rankRows(g)}<div class="label">Alle Runden</div>${roundTable(g)}
+    card = null; // Avatare können sich seitdem geändert haben
+    openSheet(`<div class="sheet-head"><h2>${date(g.endedAt)}</h2><span class="pill">Ziel ${g.target}</span></div><div class="scroll">${rankRows(g)}${badgeRows(g)}<div class="label">Alle Runden</div>${roundTable(g)}
+      <button class="btn card" data-act="share" data-id="${g.id}">${icon('share')} Ergebnis teilen</button>
       <button class="btn plain red" data-act="delete" data-id="${g.id}">Spiel löschen</button></div>
       <footer><button class="btn teal" data-act="close-sheet">${icon('left')} ZURÜCK</button></footer>`, { full: true });
   },
+  async share(d) {
+    if (card?.id !== d.id) prepareCard(state.games.find((g) => g.id === d.id));
+    let blob;
+    try { blob = await card.blob; } catch { card = null; return toast('Das Bild ließ sich nicht erstellen'); }
+    const result = await shareImage(blob, 'SkyoScore-Ergebnis.png');
+    if (result === 'again') toast('Bild ist fertig – tippe noch einmal auf „Ergebnis teilen“');
+    if (result === 'saved') toast('Bild gespeichert');
+  },
+
+  person(d) {
+    const p = leaderboard(state.games).find((x) => x.key === d.key);
+    const tile = (label, value) => `<div class="tile"><span>${label}</span><b>${value}</b></div>`;
+    openSheet(`<div class="who" style="${color(personColor(p))}">${avatar(p.name)}<div class="grow"><h2>${esc(p.name)}</h2><p>Persönliche Rekorde</p></div></div>
+      <div class="tiles">${tile('Siege', p.wins)}${tile('Partien', p.games)}
+        ${tile('Beste Runde', num(p.bestRound))}${tile('Bestes Endergebnis', p.bestWin == null ? '–' : num(p.bestWin))}
+        ${tile('Siegesserie jetzt', p.streak > 1 ? `🔥 ${p.streak}` : p.streak)}${tile('Längste Serie', p.longest)}</div>
+      <p class="version">Bestes Endergebnis = wenigste Punkte bei einem Sieg</p>
+      <button class="btn plain" data-act="close-sheet">Fertig</button>`);
+  },
+
   async delete(d) {
     if (!(await ask('Spiel löschen?', 'Es zählt dann auch nicht mehr für die Rangliste.', 'Löschen', true))) return;
     state.games = state.games.filter((g) => g.id !== d.id);
@@ -628,7 +811,7 @@ document.addEventListener('input', (e) => {
   if (el.dataset.name != null) {
     state.config.names[el.dataset.name] = el.value;
     saveConfig();
-    updateFace(Number(el.dataset.name));
+    updateNames();
   } else if (el.dataset.target != null) {
     state.config.target = Number(el.value);
     el.style.setProperty('--p', `${(el.value - 50) / 1.5}%`);
@@ -639,11 +822,11 @@ document.addEventListener('input', (e) => {
 
 document.addEventListener('change', (e) => {
   const el = e.target;
-  if (el.dataset.name != null) adoptPhotos();
+  if (el.dataset.name != null) adoptProfiles();
   if (el.id !== 'photo') return;
   const file = el.files[0];
   el.value = ''; // sonst löst dasselbe Foto beim nächsten Mal nichts aus
-  if (file) savePhoto(file, state.photoSlot);
+  if (file) savePhoto(file, state.slot);
 });
 
 document.addEventListener('keydown', (e) => {

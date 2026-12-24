@@ -11,6 +11,9 @@
 - Alle Apps unter werkdoc.github.io teilen sich localStorage und Caches → immer Präfix `skyo-`, nie fremde Einträge löschen.
 
 - Profilfotos: `skyo-photos` (Name → kleines JPEG, `js/photo.js`), hängen am Namen und nicht am Spiel.
+- Avatare: `skyo-profiles` (Name → `{ emoji, color, face }`). Im Spiel gilt die Farbe aus `players`, weil doppelte Lieblingsfarben je Spiel ausweichen. Alte Einträge ohne Profil zeigen das neutrale Symbol.
+- Rekorde, Serien und Abzeichen werden immer aus `skyo-games` berechnet und nicht extra gespeichert, so stimmen sie auch nach Korrigieren und Löschen.
+- Teilen-Bild: `js/share.js` (Canvas → PNG, Web Share API, sonst Download).
 - Effekte: `js/fx.js` (Partikel auf `<canvas>`, Hüpfer, Hochzählen). Sie dürfen nie die Eingabe aufhalten und müssen bei `prefers-reduced-motion` entfallen (`calm`).
 
 ## Regeln im Spiel

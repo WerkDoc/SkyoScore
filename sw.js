@@ -4,7 +4,7 @@ const PREFIX = 'skyo-shell-';
 const CACHE = PREFIX + '__BUILD__'; // setzt .github/workflows/deploy.yml
 const FILES = [
   './', './manifest.webmanifest', './css/app.css',
-  './js/app.js', './js/logic.js', './js/icons.js', './js/native.js', './js/photo.js', './js/fx.js', './js/version.js',
+  './js/app.js', './js/logic.js', './js/icons.js', './js/native.js', './js/photo.js', './js/fx.js', './js/share.js', './js/version.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];
 

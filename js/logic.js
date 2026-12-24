@@ -52,21 +52,119 @@ export function winners(game) {
   return ranking(game).filter((r) => r.rank === 1).map((r) => r.name);
 }
 
-/** Ewige Rangliste über alle beendeten Spiele (gleicher Name = gleiche Person) */
+const personKey = (name) => name.trim().toLocaleLowerCase('de');
+const minus = (n) => String(n).replace('-', '−');
+
+/** Ewige Rangliste und Rekorde aus allen beendeten Spielen, neuestes zuerst (gleicher Name = gleiche Person) */
 export function leaderboard(games) {
   const people = new Map();
   for (const game of games) {
     for (const r of ranking(game)) {
-      const key = r.name.toLocaleLowerCase('de');
-      const p = people.get(key) || { name: r.name, color: r.color, games: 0, wins: 0, points: 0, best: Infinity };
+      const key = personKey(r.name);
+      const p = people.get(key) || { key, name: r.name, color: r.color, games: 0, wins: 0, points: 0, best: Infinity, bestRound: Infinity, bestWin: null, streak: 0, longest: 0, run: 0 };
       p.games += 1;
-      if (r.rank === 1) p.wins += 1;
       p.points += r.total;
       p.best = Math.min(p.best, r.total);
+      p.bestRound = Math.min(p.bestRound, ...game.rounds.map((x) => x.scores[r.index]));
+      if (r.rank === 1) {
+        p.wins += 1;
+        p.run += 1;
+        p.bestWin = p.bestWin == null ? r.total : Math.min(p.bestWin, r.total);
+        p.longest = Math.max(p.longest, p.run);
+        if (p.wins === p.games) p.streak = p.wins; // seit dem neuesten Spiel noch nie verloren
+      } else p.run = 0;
       people.set(key, p);
     }
   }
   return [...people.values()]
-    .map((p) => ({ ...p, average: p.points / p.games }))
+    .map(({ run, ...p }) => ({ ...p, average: p.points / p.games }))
     .sort((a, b) => b.wins - a.wins || a.average - b.average || a.name.localeCompare(b.name, 'de'));
+}
+
+/**
+ * Persönliche Rekorde je Spieler als kurze Texte. Wer noch kein Spiel beendet hat, hat nichts zu überbieten.
+ * Laufendes Spiel: nur was die letzte Runde geschafft hat. Beendetes Spiel: das ganze Spiel.
+ */
+export function records(games, game) {
+  const others = games.filter((g) => g.id !== game.id);
+  const before = new Map(leaderboard(others).map((p) => [p.key, p]));
+  const over = isOver(game);
+  const after = over ? new Map(leaderboard([game, ...others]).map((p) => [p.key, p])) : null;
+  const won = over ? ranking(game).filter((r) => r.rank === 1) : [];
+  return game.players.map((p, i) => {
+    const old = before.get(personKey(p.name));
+    if (!old || !game.rounds.length) return [];
+    const list = [];
+    const scores = game.rounds.map((r) => r.scores[i]);
+    const now = over ? Math.min(...scores) : scores[scores.length - 1];
+    const goal = over ? old.bestRound : Math.min(old.bestRound, ...scores.slice(0, -1));
+    if (now < goal) list.push(`Beste Runde: ${minus(now)}`);
+    const win = won.find((r) => r.index === i);
+    if (win && old.bestWin != null && win.total < old.bestWin) list.push(`Bestes Endergebnis: ${minus(win.total)}`);
+    const streak = after?.get(personKey(p.name)).streak ?? 0;
+    if (streak > 1 && streak > old.longest) list.push(`${streak} Siege in Folge`);
+    return list;
+  });
+}
+
+/** Platz jedes Spielers nach jeder Runde */
+function places(game) {
+  return game.rounds.map((_, n) => {
+    const sums = totals({ ...game, rounds: game.rounds.slice(0, n + 1) });
+    return sums.map((s) => 1 + sums.filter((x) => x < s).length);
+  });
+}
+
+/** Kurzer Spruch zur letzten Runde oder '' */
+export function comment(game, i) {
+  const n = game.rounds.length;
+  if (!n) return '';
+  const last = game.rounds[n - 1];
+  const sums = totals(game);
+  if (last.scores[i] < 0) return 'Jackpot! ⭐';
+  if (last.scores[i] === 0) return 'Eiskalt! ❄️';
+  if (last.malus && last.finisher === i) return 'Autsch, knapp daneben 😅';
+  if (!isOver(game) && sums[i] >= game.target * 0.8) return `Achtung, knapp vor ${game.target}!`;
+  const place = places(game);
+  if (n > 1 && place[n - 1][i] < place[n - 2][i]) return 'Aufholjagd läuft! 🚀';
+  const next = Math.min(...sums.filter((_, k) => k !== i));
+  if (next - sums[i] >= game.target * 0.15) return 'Stark! 🔥';
+  return '';
+}
+
+/** Spaß-Abzeichen am Spielende: bei Gleichstand für alle Besten, und niemand geht leer aus */
+export function funBadges(game) {
+  const n = game.rounds.length;
+  if (!n) return [];
+  const place = places(game);
+  const people = game.players.map((_, i) => {
+    const s = game.rounds.map((r) => r.scores[i]);
+    const jump = { by: 0, from: 0, to: 0 };
+    let worst = 0;
+    for (const row of place) {
+      worst = Math.max(worst, row[i]);
+      if (worst - row[i] > jump.by) Object.assign(jump, { by: worst - row[i], from: worst, to: row[i] });
+    }
+    return {
+      i, jump, low: Math.min(...s), high: Math.max(...s),
+      cool: s.filter((x) => x <= 0).length, zeros: s.filter((x) => x === 0).length,
+      malus: game.rounds.filter((r) => r.malus && r.finisher === i).length,
+    };
+  });
+  const badges = [];
+  const award = (icon, title, value, reason, allowed) => {
+    const list = people.filter(allowed);
+    const top = Math.max(...list.map(value));
+    for (const p of list) if (value(p) === top) badges.push({ player: p.i, icon, title, reason: reason(p) });
+  };
+  // Anzahl entscheidet, bei gleicher Anzahl die niedrigste Runde
+  award('👑', 'Minus-König', (p) => p.cool * 1000 - p.low, (p) => (p.zeros ? `${p.cool}× 0 Punkte oder weniger!` : `${p.cool}× Minuspunkte!`), (p) => p.cool > 0);
+  award('🎲', 'Zocker des Abends', (p) => p.malus, (p) => `${p.malus}× den Malus ×2 kassiert!`, (p) => p.malus > 0);
+  award('🛡️', 'Sicherheits-Profi', (p) => -p.high, (p) => `Nie mehr als ${minus(p.high)} Punkte!`, () => n > 1);
+  award('🚀', 'Aufholjagd', (p) => p.jump.by, (p) => `Von Platz ${p.jump.from} auf Platz ${p.jump.to}!`, (p) => p.jump.by > 0);
+  award('🎯', 'Konstant-Meister', (p) => p.low - p.high, (p) => (p.high === p.low ? 'Jede Runde gleich viele Punkte!' : `Nur ${p.high - p.low} Punkte Unterschied!`), () => n > 1);
+  for (const p of people) {
+    if (!badges.some((b) => b.player === p.i)) badges.push({ player: p.i, icon: '💪', title: 'Kämpferherz', reason: `Beste Runde: ${minus(p.low)} ${p.low === 1 ? 'Punkt' : 'Punkte'}` });
+  }
+  return badges;
 }
