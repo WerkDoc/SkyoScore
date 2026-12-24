@@ -4,7 +4,7 @@ Punktezähler für Skyjo als Web-App (PWA): https://werkdoc.github.io/SkyoScore/
 
 - 2 bis 8 Spieler, Zielpunktzahl 50 bis 200
 - Punkte je Runde eintragen, der Malus ×2 wird automatisch berechnet (in den Einstellungen abschaltbar)
-- Eigene Profilfotos je Spieler, werden nur auf dem Gerät gespeichert
+- Eigene Profilfotos je Spieler mit frei wählbarem Ausschnitt (verschieben und zoomen), werden nur auf dem Gerät gespeichert
 - Aktuelle Rangliste, Spielverlauf und ewige Rangliste
 - Letzte Runde korrigieren, laufendes Spiel später fortsetzen
 - Glücksrad „Wer beginnt?“ vor jedem Spiel (überspringbar)
@@ -21,7 +21,7 @@ Punktezähler für Skyjo als Web-App (PWA): https://werkdoc.github.io/SkyoScore/
 Kein Build-Schritt, reines HTML/CSS/JavaScript.
 
 - Lokal starten: `python -m http.server 5190` und http://localhost:5190 öffnen
-- Regeln testen: `node --test tests/logic.test.mjs`
+- Regeln testen: `node --test tests/*.test.mjs`
 - Icons: `tools/icon.html` (`?pad` = maskable) mit Chrome headless in 512×512 speichern
 
 Inoffizielle App, keine Verbindung zum Hersteller des Spiels.

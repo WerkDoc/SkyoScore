@@ -110,6 +110,10 @@ footer { flex: none; padding: 12px 22px calc(var(--safe-b) + 18px); display: fle
 .faces button { height: 48px; border-radius: 15px; display: grid; place-items: center; font-size: 27px; background: var(--fill); border: 2.5px solid transparent; }
 .faces img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
 .faces .on { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 16%, transparent); }
+.crop { position: relative; width: min(100%, 45vh); aspect-ratio: 1; margin: 0 auto; border-radius: 22px; overflow: hidden; background: var(--fill); touch-action: none; cursor: grab; }
+.crop:active { cursor: grabbing; }
+.crop canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+.crop::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--c); box-shadow: 0 0 0 200px rgba(0, 0, 0, .5); pointer-events: none; }
 .tints { display: flex; justify-content: space-between; margin: 18px 0 10px; }
 .tints button { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; background: var(--c); }
 .tints .on { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--c); }

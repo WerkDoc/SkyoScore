@@ -10,7 +10,7 @@
 - `__BUILD__` in `sw.js` und `js/version.js` ersetzt der Deploy; lokal läuft deshalb kein Service Worker.
 - Alle Apps unter werkdoc.github.io teilen sich localStorage und Caches → immer Präfix `skyo-`, nie fremde Einträge löschen.
 
-- Profilfotos: `skyo-photos` (Name → kleines JPEG, `js/photo.js`), hängen am Namen und nicht am Spiel.
+- Profilfotos: `skyo-photos` (Name → kleines JPEG, `js/photo.js`), hängen am Namen und nicht am Spiel. Den Ausschnitt wählt man direkt nach der Fotoauswahl (`cropper`); gespeichert wird nur das fertige JPEG, nicht das Original.
 - Avatare: `skyo-profiles` (Name → `{ emoji, color, face }`). Im Spiel gilt die Farbe aus `players`, weil doppelte Lieblingsfarben je Spiel ausweichen. Alte Einträge ohne Profil zeigen das neutrale Symbol.
 - Rekorde, Serien und Abzeichen werden immer aus `skyo-games` berechnet und nicht extra gespeichert, so stimmen sie auch nach Korrigieren und Löschen.
 - Glücksrad: `js/wheel.js`; das Ergebnis liest `segmentAt` aus der sichtbaren Endstellung ab. `state.pending` hält das neue Spiel, bis es startet; der Startspieler steht als `starter` im Spiel (Index oder null, fehlt bei alten Spielen).

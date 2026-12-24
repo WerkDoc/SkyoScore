@@ -2,7 +2,7 @@ import { MAX_SCORE, MIN_SCORE, parseScore, hasMalus, makeRound, totals, ranking,
 import { icon } from './icons.js';
 import { lockGestures, haptic } from './native.js';
 import { calm, animate, press, pop, plop, appear, shake, countUp, sparkle, confetti, fireworks } from './fx.js';
-import { makePhoto } from './photo.js';
+import { loadPhoto, cutPhoto, cropper } from './photo.js';
 import { wheelHtml, spinWheel, soundOn, soundOff, tickSound } from './wheel.js';
 import { makeCard, shareImage } from './share.js';
 import { VERSION, BUILD } from './version.js';
@@ -327,10 +327,28 @@ function updateAvatarSheet(bounce = true) {
   if (bounce) pop($('.who .avatar', root), 1.2);
 }
 
+/** Ausschnitt wählen lassen; null bei „Abbrechen“ */
+async function cropSheet(source, i) {
+  openSheet(`<h2>Foto ausrichten</h2><p>Mit einem Finger verschieben, mit zwei Fingern zoomen</p>
+    <div class="crop" tabindex="0" role="group" aria-label="Fotoausschnitt, mit den Pfeiltasten verschieben"></div>
+    <input type="range" min="0" max="100" step="any" value="0" aria-label="Zoom" style="--p:0%">
+    <button class="btn primary" data-act="sheet-ok">Übernehmen</button>
+    <button class="btn plain" data-act="close-sheet">Abbrechen</button>`);
+  const root = openedSheet();
+  $('.crop', root).style.setProperty('--c', COLORS[slots()[i].color]);
+  const current = cropper($('.crop', root), $('input', root), source);
+  const ok = await new Promise((resolve) => { sheetDone = resolve; });
+  return ok ? cutPhoto(source, current()) : null;
+}
+
 async function savePhoto(file, i) {
+  let source;
+  try { source = await loadPhoto(file); } catch { return toast('Dieses Bild lässt sich nicht öffnen'); }
+  if (state.screen !== 'config') return; // während des Ladens weitergegangen
+  const photo = await cropSheet(source, i);
+  setTimeout(() => { source.width = source.height = 0; }, 600); // Speicher freigeben, sobald das Fenster zu ist
+  if (!photo) return;
   const key = photoKey(slotName(i));
-  let photo;
-  try { photo = await makePhoto(file); } catch { return toast('Dieses Bild lässt sich nicht öffnen'); }
   const before = state.photos[key];
   state.photos[key] = photo;
   if (!store.set('photos', state.photos)) {
