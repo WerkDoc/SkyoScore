@@ -18,9 +18,12 @@ const store = {
   },
 };
 
-const COLORS = ['#2ecc71', '#3498db', '#f1c40f', '#e74c3c', '#9b59b6', '#e67e22', '#1abc9c', '#e84393'];
-const COLOR_NAMES = ['Grün', 'Blau', 'Gelb', 'Rot', 'Lila', 'Orange', 'Türkis', 'Pink'];
-const EMOJIS = ['🦊', '🦁', '🐼', '🐸', '🚀', '🦄', '🐱', '🐶', '🐙', '⭐', '🐵', '🐯', '🐰', '🐨', '🦖', '🐝', '🦋', '🐬', '🍀', '⚽'];
+const COLORS = ['#2ecc71', '#3498db', '#f1c40f', '#e74c3c', '#9b59b6', '#e67e22', '#1abc9c', '#e84393', '#7f8c9a', '#c4cedb'];
+const COLOR_NAMES = ['Grün', 'Blau', 'Gelb', 'Rot', 'Lila', 'Orange', 'Türkis', 'Pink', 'Grau', 'Weiß'];
+// Weiß wäre auf hellem Grund unsichtbar: Rahmen nehmen den hellgrauen Ton aus COLORS, Schrift --ink und nur Flächen echtes Weiß
+const WHITE = 9;
+const PARTY = COLORS.slice(0, 8); // Konfetti ohne Grau und Weiß
+const EMOJIS = ['🦊', '🦁', '🐼', '🐸', '🚀', '🦄', '🐱', '🐶', '🐙', '⭐', '🐵', '🐯', '🐰', '🐨', '🦖', '🐝', '🦋', '🐬', '🍀', '⚽', '🐴'];
 
 const state = {
   active: store.get('active', null),   // laufendes Spiel
@@ -42,7 +45,11 @@ const saveConfig = () => store.set('config', state.config);
 const $ = (sel, root = document) => root.querySelector(sel);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const color = (p) => `--c:${COLORS[p.color % COLORS.length]}`;
+const color = (p) => `--c:${COLORS[p.color % COLORS.length]}${p.color === WHITE ? ';--ink:#7c8ba1' : ''}`;
+function setColor(el, n) {
+  el.style.setProperty('--c', COLORS[n]);
+  if (n === WHITE) el.style.setProperty('--ink', '#7c8ba1'); else el.style.removeProperty('--ink');
+}
 const signed = (n) => (n > 0 ? `+${n}` : String(n).replace('-', '−'));
 const num = (n) => String(n).replace('-', '−');
 const date = (ts) => new Date(ts).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -185,7 +192,7 @@ const screens = {
   },
 
   spin() {
-    const list = state.pending.players.map((p) => ({ name: p.name, label: esc(p.name), color: COLORS[p.color % COLORS.length], face: wheelFace(p.name) }));
+    const list = state.pending.players.map((p) => ({ name: p.name, label: esc(p.name), color: p.color === WHITE ? '#fff' : COLORS[p.color % COLORS.length], pale: p.color === WHITE, face: wheelFace(p.name) }));
     return `${topbar('', round('spin-back', 'left', 'Zurück'))}
       <div class="ask" id="ask" aria-live="polite"><h1>Wer beginnt?</h1><p>Dreht das Glücksrad für die Startspieler-Auswahl</p></div>
       <div class="stage">${wheelHtml(list)}</div>
@@ -274,7 +281,7 @@ function pickColor(i, c) {
 function updateNames() {
   const list = slots();
   document.querySelectorAll('main:not([inert]) .name').forEach((row, i) => {
-    row.style.setProperty('--c', COLORS[list[i].color]);
+    setColor(row, list[i].color);
     const el = $('.avatar', row);
     const html = slotFace(list[i]);
     if (el.drawn !== html) { el.innerHTML = html; el.drawn = html; }
@@ -300,7 +307,7 @@ function avatarSheet() {
   const s = slots()[state.slot];
   openSheet(`<div class="who"><span class="avatar"></span><div class="grow"><h2>${esc(s.name)}</h2><p>Such dir ein Bild und eine Farbe aus</p></div></div>
     <div class="faces">${s.photo ? `<button data-act="face" data-e="photo" aria-label="Eigenes Foto"><img src="${esc(s.photo)}" alt=""></button>` : ''}${EMOJIS.map((e, n) => `<button data-act="face" data-e="${n}">${e}</button>`).join('')}</div>
-    <div class="tints">${COLORS.map((c, n) => `<button data-act="tint" data-n="${n}" style="--c:${c}"></button>`).join('')}</div>
+    <div class="tints">${COLORS.map((c, n) => `<button data-act="tint" data-n="${n}" class="${n === WHITE ? 'white' : ''}" style="--c:${c}"></button>`).join('')}</div>
     <button class="btn plain" data-act="photo-pick">${icon('camera')} ${s.photo ? 'Anderes Foto wählen' : 'Eigenes Foto wählen'}</button>
     ${s.photo ? '<button class="btn plain red" data-act="photo-remove">Foto entfernen</button>' : ''}
     <button class="btn primary" data-act="close-sheet">Fertig</button>`);
@@ -311,7 +318,7 @@ function updateAvatarSheet(bounce = true) {
   const list = slots();
   const s = list[state.slot];
   const chosen = usesPhoto(s.photo, s) ? 'photo' : String(EMOJIS.indexOf(s.emoji));
-  $('.who', root).style.setProperty('--c', COLORS[s.color]);
+  setColor($('.who', root), s.color);
   $('.who .avatar', root).innerHTML = face(s.photo, s);
   for (const b of root.querySelectorAll('.faces button')) {
     b.classList.toggle('on', b.dataset.e === chosen);
@@ -673,7 +680,7 @@ function showStarter(i) {
   pop($('.field.win .wface > *', main), 1.35);
   $('#ask').innerHTML = `<div class="starter" style="${color(p)}">${avatar(p.name)}<b>${esc(p.name)} fängt an!</b></div>`;
   plop($('.starter'));
-  confetti(COLORS);
+  confetti(PARTY);
   sparkle($('.starter'));
   Object.assign($('#spin-main'), { textContent: 'SPIEL STARTEN' }).dataset.act = 'spin-start';
   Object.assign($('#spin-more'), { textContent: 'Nochmal drehen' }).dataset.act = 'spin';
@@ -771,7 +778,7 @@ const actions = {
     haptic(state.settings.haptics, true);
     if (!isOver(g)) {
       saveActive();
-      confetti(COLORS);
+      confetti(PARTY);
       go('game');
       const fresh = records(state.games, g).flatMap((list, i) => list.map((text) => `${g.players[i].name} – ${text}`));
       if (fresh.length) toast(`Neuer Rekord! 🏆\n${fresh.join('\n')}`, true);
@@ -785,7 +792,7 @@ const actions = {
     saveActive();
     go('end');
     playRanking(app.lastElementChild, state.games[0], 450);
-    fireworks($('.win h1', app.lastElementChild), COLORS);
+    fireworks($('.win h1', app.lastElementChild), PARTY);
     revealBadges(app.lastElementChild);
     setTimeout(() => prepareCard(state.games[0]), 2200); // nach dem Feuerwerk, damit beim Tippen alles bereit ist
   },

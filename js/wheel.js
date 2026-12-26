@@ -12,7 +12,7 @@ function textWidth(text) {
   return pen.measureText(text).width / 20;
 }
 
-/** players: { name, label (HTML-sicher), face (HTML), color }. Feld 0 liegt oben, weiter geht es im Uhrzeigersinn. */
+/** players: { name, label (HTML-sicher), face (HTML), color, pale (helles Feld, dunkle Schrift) }. Feld 0 liegt oben, weiter geht es im Uhrzeigersinn. */
 export function wheelHtml(players) {
   const n = players.length;
   const half = Math.PI / n;
@@ -26,7 +26,7 @@ export function wheelHtml(players) {
   const room = Math.min(0.55, (nameAt - 0.05) * Math.tan(Math.min(half, 1.2))) * 0.86;
   const field = (p, i) => {
     const size = Math.min(many ? 0.062 : 0.078, room / textWidth(p.name));
-    return `<div class="field" style="--turn:${(i * 360) / n}deg"><span class="wface" style="--at:${faceAt};--s:${faceSize}">${p.face}</span><b style="--at:${nameAt};--s:${size.toFixed(4)}">${p.label}</b></div>`;
+    return `<div class="field ${p.pale ? 'pale' : ''}" style="--turn:${(i * 360) / n}deg"><span class="wface" style="--at:${faceAt};--s:${faceSize}">${p.face}</span><b style="--at:${nameAt};--s:${size.toFixed(4)}">${p.label}</b></div>`;
   };
   return `<div class="disc">
     <div class="rim">${Array.from({ length: LIGHTS }, (_, i) => `<i style="--turn:${((i + 0.5) * 360) / LIGHTS}deg;--wait:${(i * 0.07).toFixed(2)}s"></i>`).join('')}</div>

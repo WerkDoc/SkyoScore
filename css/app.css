@@ -116,10 +116,11 @@ footer { flex: none; padding: 12px 22px calc(var(--safe-b) + 18px); display: fle
 .crop:active { cursor: grabbing; }
 .crop canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
 .crop::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--c); box-shadow: 0 0 0 200px rgba(0, 0, 0, .5); pointer-events: none; }
-.tints { display: flex; justify-content: space-between; margin: 18px 0 10px; }
+.tints { display: grid; grid-template-columns: repeat(5, 34px); justify-content: space-between; row-gap: 16px; margin: 18px 6px 10px; }
 .tints button { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; background: var(--c); }
+.tints .white { background: #fff; border: 2px solid var(--c); }
 .tints .on { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--c); }
-.cam { position: absolute; right: -5px; bottom: -4px; width: 21px; height: 21px; border-radius: 50%; align-items: center; justify-content: center; font-size: 12px; color: #fff; background: var(--c); box-shadow: 0 0 0 2px var(--soft); }
+.cam { position: absolute; right: -5px; bottom: -4px; width: 21px; height: 21px; border-radius: 50%; align-items: center; justify-content: center; font-size: 12px; color: #fff; background: var(--ink, var(--c)); box-shadow: 0 0 0 2px var(--soft); }
 .name { display: flex; align-items: center; gap: 12px; padding: 11px 16px 11px 12px; margin-bottom: 11px; border-radius: 20px; background: var(--soft); border: 2px solid color-mix(in srgb, var(--c) 60%, transparent); color: var(--muted); }
 .name:focus-within { border-color: var(--c); }
 .name label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
@@ -149,7 +150,7 @@ input[type=range]::-moz-range-thumb { width: 40px; height: 27px; border: 0; bord
 .player .avatar { width: 58px; height: 58px; font-size: 31px; border: 2px solid var(--c); }
 .player b { display: block; font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sum { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.sum strong { margin-left: 5px; font-size: 16px; font-weight: 800; letter-spacing: 0; color: color-mix(in srgb, var(--c) 85%, var(--text)); }
+.sum strong { margin-left: 5px; font-size: 16px; font-weight: 800; letter-spacing: 0; color: color-mix(in srgb, var(--ink, var(--c)) 85%, var(--text)); }
 .player small { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 700; color: var(--red); }
 .box { flex: none; width: 96px; height: 64px; border-radius: 17px; display: grid; place-items: center; background: var(--soft); border: 2px solid var(--line); font-size: 32px; font-weight: 900; font-variant-numeric: tabular-nums; }
 .player small strong { display: inline-block; transform-origin: 0 60%; }
@@ -189,6 +190,8 @@ html[data-theme="dark"] .spin { background-image: linear-gradient(170deg, #1a2a3
 .field { position: absolute; inset: 0; transform: rotate(var(--turn)); color: #fff; }
 .field > * { position: absolute; left: 50%; top: calc(50% - var(--at) * 50%); transform: translate(-50%, -50%); font-size: calc(var(--w) * var(--s)); line-height: 1; white-space: nowrap; }
 .field b { font-weight: 800; text-shadow: 0 1px 3px rgba(20, 40, 70, .5), 0 0 1px rgba(20, 40, 70, .6); }
+.field.pale { color: #334155; }
+.field.pale b { text-shadow: none; }
 .wface > * { display: block; font-size: 1em; } .wface img { width: 1.15em; height: 1.15em; border-radius: 50%; object-fit: cover; border: 2px solid #fff; }
 .wface .letter { font-size: .72em; width: 1.6em; height: 1.6em; line-height: 1.6em; border-radius: 50%; text-align: center; font-weight: 900; background: rgba(255, 255, 255, .28); }
 .hub { position: absolute; left: 50%; top: 50%; width: 28%; height: 28%; margin: -14%; border-radius: 50%; text-align: center; font-size: calc(var(--d) * .042); font-weight: 900; color: #1e293b; background: linear-gradient(160deg, #fff, #e3eaf3); border: calc(var(--d) * .014) solid #eef3f9; box-shadow: 0 calc(var(--d) * .016) 0 #c3cfde, 0 calc(var(--d) * .035) calc(var(--d) * .06) rgba(20, 50, 90, .34), inset 0 2px 2px #fff; }
@@ -220,13 +223,13 @@ html[data-theme="dark"] .spin { background-image: linear-gradient(170deg, #1a2a3
 .line { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 18px; }
 .line b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .line strong { flex: none; font-weight: 900; }
 .bar { height: 8px; margin: 7px 0; border-radius: 4px; overflow: hidden; background: var(--line); }
-.bar i { height: 100%; border-radius: 4px; background: var(--c); transform-origin: left; }
+.bar i { height: 100%; border-radius: 4px; background: var(--ink, var(--c)); transform-origin: left; }
 /* Kurz vor der Zielpunktzahl: sanfter Schimmer im Balken */
 .hot i { position: relative; overflow: hidden; }
 .hot i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .7) 50%, transparent 70%); animation: shimmer 2.2s ease-in-out infinite; }
 @keyframes shimmer { from { transform: translateX(-100%); } 70%, to { transform: translateX(100%); } }
 .rank > .ic { color: var(--ghost); font-size: 17px; margin-left: -6px; }
-.rank small { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1px 10px; font-size: 13px; font-weight: 600; color: color-mix(in srgb, var(--c) 68%, var(--text)); }
+.rank small { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1px 10px; font-size: 13px; font-weight: 600; color: color-mix(in srgb, var(--ink, var(--c)) 68%, var(--text)); }
 .say { font-weight: 800; color: var(--text); }
 .rec { width: fit-content; margin-top: 6px; padding: 4px 11px; border-radius: 13px; font-size: 12.5px; font-weight: 600; background: color-mix(in srgb, var(--gold) 26%, transparent); } .rec b { font-weight: 800; }
 .badge { display: flex; align-items: center; gap: 13px; padding: 11px 14px 11px 11px; margin-bottom: 10px; border-radius: 20px; background: color-mix(in srgb, var(--c) 9%, var(--surface)); border: 1.5px solid color-mix(in srgb, var(--c) 35%, transparent); }
