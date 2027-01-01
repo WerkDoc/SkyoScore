@@ -2,6 +2,7 @@
 // Alles liegt über der Karte, nimmt keine Eingaben an und verschwindet danach wieder.
 import { calm, animate, shake, sparkle, confetti } from './fx.js';
 import { EXCITING, situation } from './logic.js';
+import { sceneSound } from './sound.js';
 
 export const LENGTH = 4600; // so lange dauert eine Szene (ms)
 const GAP = 4200;           // Abstand zwischen zwei Szenen
@@ -233,7 +234,7 @@ export function playScene(row, kind) {
 }
 
 /** Nacheinander die spannendsten Szenen zeigen, aber nur auf Karten, die gerade zu sehen sind */
-export function playScenes(root, g, rows, delay) {
+export function playScenes(root, g, rows, delay, sound = false) {
   if (calm.matches || !g.rounds.length) return;
   const waiting = rows.map(({ row, index }) => ({ row, kind: situation(g, index) }))
     .sort((a, b) => EXCITING.indexOf(a.kind) - EXCITING.indexOf(b.kind));
@@ -250,6 +251,7 @@ export function playScenes(root, g, rows, delay) {
     const [{ row, kind }] = waiting.splice(k, 1);
     left -= 1;
     playScene(row, kind);
+    if (sound) sceneSound(kind);
     setTimeout(next, GAP);
   };
   setTimeout(next, delay);

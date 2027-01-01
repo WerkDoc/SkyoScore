@@ -4,7 +4,8 @@ import { lockGestures, haptic } from './native.js';
 import { calm, animate, press, pop, plop, appear, shake, countUp, sparkle, confetti, fireworks } from './fx.js';
 import { playScenes, typeOut } from './scenes.js';
 import { loadPhoto, cutPhoto, cropper } from './photo.js';
-import { wheelHtml, spinWheel, soundOn, soundOff, tickSound } from './wheel.js';
+import { wheelHtml, spinWheel } from './wheel.js';
+import { soundOn, soundOff, tickSound, hush } from './sound.js';
 import { makeCard, shareImage } from './share.js';
 import { VERSION, BUILD } from './version.js';
 
@@ -95,6 +96,7 @@ function leave(el, cls, ms) {
 function closeSheet(result = false) {
   const layer = openedSheet();
   if (!layer) return;
+  hush();
   // Wird mitten im Öffnen geschlossen, geht es von der aktuellen Stelle aus zurück
   layer.style.setProperty('--from', getComputedStyle($('.sheet', layer)).transform);
   layer.style.setProperty('--dim', getComputedStyle($('.backdrop', layer)).opacity);
@@ -115,6 +117,7 @@ function ask(title, text, ok, danger = false) {
 /** Seitenwechsel wie am iPhone: vorwärts schiebt sich die neue Seite von rechts darüber, zurück geht es umgekehrt */
 function go(screen, back = screen === 'home') {
   const old = app.lastElementChild;
+  hush();
   state.screen = screen;
   state.selected = null;
   applyBar();
@@ -534,7 +537,8 @@ function playRanking(root, g, delay) {
       ], { duration: 520, easing: 'ease-out' });
     }, swap + 330);
   });
-  playScenes(root, g, now.map((r, i) => ({ row: rows[i], index: r.index })), swap + 900);
+  if (state.settings.sound) soundOn(); // noch im Tippen, sonst bleibt iOS stumm
+  playScenes(root, g, now.map((r, i) => ({ row: rows[i], index: r.index })), swap + 900, state.settings.sound);
 }
 
 // ---------- Abzeichen, Rekorde, Teilen ----------
@@ -590,7 +594,7 @@ function settingsSheet() {
     <div class="segment">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, t]) => `<button class="${k === theme ? 'on' : ''}" aria-pressed="${k === theme}" data-act="theme" data-t="${k}">${t}</button>`).join('')}</div>
     <button class="row" data-act="malus" role="switch" aria-checked="${malus}"><span>Malus ×2<small>Wer die Runde beendet und nicht allein die wenigsten Punkte hat, bekommt Pluspunkte doppelt. Gilt ab der nächsten bestätigten Runde.</small></span><i class="switch ${malus ? 'on' : ''}"></i></button>
     <button class="row" data-act="haptics" role="switch" aria-checked="${haptics}">Haptik beim Tippen<i class="switch ${haptics ? 'on' : ''}"></i></button>
-    <button class="row" data-act="sound" role="switch" aria-checked="${sound}">Tick-Ton am Glücksrad<i class="switch ${sound ? 'on' : ''}"></i></button>
+    <button class="row" data-act="sound" role="switch" aria-checked="${sound}"><span>Töne<small>Am Glücksrad und zu den Animationen in der Rangliste. Bei stummgeschaltetem iPhone bleibt es still.</small></span><i class="switch ${sound ? 'on' : ''}"></i></button>
     <button class="row red" data-act="wipe">Alle Spiele löschen</button>
     <button class="btn plain" data-act="close-sheet">Fertig</button>
     <p class="version">SkyoScore ${VERSION} · Inoffizielle App, alle Daten bleiben auf diesem Gerät</p>`);
