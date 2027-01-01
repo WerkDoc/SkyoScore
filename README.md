@@ -8,7 +8,7 @@ Punktezähler für Skyjo als Web-App (PWA): https://werkdoc.github.io/SkyoScore/
 - Aktuelle Rangliste, Spielverlauf und ewige Rangliste
 - Letzte Runde korrigieren, laufendes Spiel später fortsetzen
 - Glücksrad „Wer beginnt?“ vor jedem Spiel (überspringbar)
-- Emoji-Avatar und Lieblingsfarbe je Spieler, Spaß-Abzeichen am Spielende, über 100 lustige Sprüche in der Rangliste
+- Emoji-Avatar und Lieblingsfarbe je Spieler, Spaß-Abzeichen am Spielende, über 100 lustige Sprüche mit kleinen animierten Szenen in der Rangliste
 - Persönliche Rekorde und Siegesserien, Ergebnis als Bild teilen
 - Kleine Effekte für Kinder: Sterne bei 0 und Minuspunkten, wackelnder Malus, Konfetti, Platztausch in der Rangliste
 - Kurzer Splashscreen beim Start (Tippen überspringt ihn)

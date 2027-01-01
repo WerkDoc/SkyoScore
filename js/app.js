@@ -2,6 +2,7 @@ import { MAX_SCORE, MIN_SCORE, parseScore, hasMalus, makeRound, totals, ranking,
 import { icon } from './icons.js';
 import { lockGestures, haptic } from './native.js';
 import { calm, animate, press, pop, plop, appear, shake, countUp, sparkle, confetti, fireworks } from './fx.js';
+import { playScenes, typeOut } from './scenes.js';
 import { loadPhoto, cutPhoto, cropper } from './photo.js';
 import { wheelHtml, spinWheel, soundOn, soundOff, tickSound } from './wheel.js';
 import { makeCard, shareImage } from './share.js';
@@ -481,11 +482,13 @@ function typeKey(k) {
 
 // ---------- Ranglisten und Tabellen ----------
 const share = (points, g) => Math.min(1, Math.max(0, points / g.target)); // Anteil an der Zielpunktzahl
+/** Spruch mit dem Emoji am Ende in <i>, damit es hüpfen kann */
+const say = (text) => (text ? `<span class="say">${text.replace(/ (\S+)$/, ' <i>$1</i>')}</span>` : '');
 function rankRows(g, live = false) {
   const best = live ? records(state.games, g) : [];
   return ranking(g).map((r) => `<div class="rank ${r.rank === 1 ? 'first' : ''}" style="${color(r)}">${avatar(r.name, `<em>${r.rank}</em>`)}<div class="grow"><div class="line"><b>${esc(r.name)}</b><strong>${num(r.total)}</strong></div>
     <div class="bar ${live && !isOver(g) && r.total >= g.target * 0.8 ? 'hot' : ''}"><i style="transform:scaleX(${share(r.total, g)})"></i></div>
-    <small><span>${g.rounds.length ? `${signed(r.last)} letzte Runde` : 'Noch keine Runde gespielt'}</span>${live && comment(g, r.index) ? `<span class="say">${comment(g, r.index)}</span>` : ''}</small>
+    <small><span>${g.rounds.length ? `${signed(r.last)} letzte Runde` : 'Noch keine Runde gespielt'}</span>${live ? say(comment(g, r.index)) : ''}</small>
     ${best[r.index]?.length ? `<div class="rec"><b>Neuer Rekord! 🏆</b> ${best[r.index].join(' · ')}</div>` : ''}</div></div>`).join('');
 }
 
@@ -505,7 +508,7 @@ function playRanking(root, g, delay) {
   }, rows[0].offsetTop);
   now.forEach((r, i) => {
     const row = rows[i];
-    appear($('.say', row), swap);
+    typeOut($('.say', row), swap);
     const rec = $('.rec', row);
     if (rec) animate(rec, [{ transform: 'scale(.5)', opacity: 0 }, { transform: 'scale(1.08)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: swap + 300, easing: 'ease-out', fill: 'backwards' });
     const place = before.findIndex((b) => b.index === r.index);
@@ -531,6 +534,7 @@ function playRanking(root, g, delay) {
       ], { duration: 520, easing: 'ease-out' });
     }, swap + 330);
   });
+  playScenes(root, g, now.map((r, i) => ({ row: rows[i], index: r.index })), swap + 900);
 }
 
 // ---------- Abzeichen, Rekorde, Teilen ----------
