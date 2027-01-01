@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseScore, hasMalus, makeRound, totals, ranking, isOver, winners, leaderboard, records, comment, funBadges, segmentAt, spinTarget } from '../js/logic.js';
+import { parseScore, hasMalus, makeRound, totals, ranking, isOver, winners, leaderboard, records, comment, situation, funBadges, segmentAt, spinTarget } from '../js/logic.js';
+import { SAYINGS } from '../js/sayings.js';
 
 const game = (names, rounds, target = 100) => ({
   target, players: names.map((name, color) => ({ name, color })), rounds: rounds.map(([raw, f]) => makeRound(raw, f)),
@@ -74,17 +75,39 @@ test('Neue Rekorde', () => {
   assert.deepEqual(records([done, ...old], done), all); // schon im Archiv: zählt nicht gegen sich selbst
 });
 
-test('Sprüche', () => {
-  const say = (rounds, i) => comment(play('a', ['A', 'B', 'C'], rounds), i);
-  assert.equal(comment(play('a', ['A', 'B'], []), 0), '');
-  assert.equal(say([[[-2, 5, 5]]], 0), 'Jackpot! ⭐');
-  assert.equal(say([[[0, 5, 5]]], 0), 'Eiskalt! ❄️');
-  assert.equal(say([[[24, 5, 5], 0, true]], 0), 'Autsch, knapp daneben 😅');
-  assert.equal(say([[[80, 75, 75]]], 0), 'Achtung, knapp vor 100!');
-  assert.equal(say([[[100, 85, 80]]], 1), ''); // Spiel ist vorbei
-  assert.equal(say([[[20, 10, 30]], [[1, 20, 5]]], 0), 'Aufholjagd läuft! 🚀');
-  assert.equal(say([[[5, 20, 30]]], 0), 'Stark! 🔥');
-  assert.equal(say([[[5, 10, 30]]], 0), '');
+test('Sprüche: die passende Situation', () => {
+  const at = (rounds, i) => situation(play('a', ['A', 'B', 'C'], rounds), i);
+  assert.equal(at([], 0), null);
+  assert.equal(at([[[-2, 5, 5]]], 0), 'minus');
+  assert.equal(at([[[0, 5, 5]]], 0), 'zero');
+  assert.equal(at([[[24, 5, 5], 0, true]], 0), 'malus');
+  assert.equal(at([[[80, 75, 75]]], 0), 'danger');
+  assert.equal(at([[[100, 85, 80]]], 1), 'lost'); // Spiel ist vorbei, keine Warnung mehr
+  assert.equal(at([[[100, 85, 80]]], 2), 'won');
+  assert.equal(at([[[20, 10, 30]], [[1, 20, 5]]], 0), 'up');
+  assert.equal(at([[[20, 10, 30]], [[1, 20, 5]]], 1), 'down');
+  assert.equal(at([[[5, 20, 30]]], 0), 'ahead');
+  assert.equal(at([[[5, 20, 30]]], 2), 'big');
+  assert.equal(at([[[6, 10, 12], 0]], 0), 'closed');
+  assert.equal(at([[[5, 4, 12]]], 0), 'low');
+  assert.equal(at([[[9, 9, 12]]], 0), 'tie');
+  assert.equal(at([[[7, 10, 20]]], 0), 'first');
+  assert.equal(at([[[7, 10, 20]]], 1), 'middle');
+  assert.equal(at([[[7, 10, 20]]], 2), 'last');
+});
+
+test('Sprüche: Listen vollständig und ohne Wiederholung', () => {
+  for (const [kind, list] of Object.entries(SAYINGS)) assert.ok(list.length >= 8 && list.length % 3, kind);
+  const all = Object.values(SAYINGS).flat();
+  assert.equal(new Set(all).size, all.length);
+  const names = [...'ABCDEFGH'];
+  const round = [names.map(() => 9)];
+  const g = play('a', names, [round]);
+  assert.equal(new Set(names.map((_, i) => comment(g, i))).size, 8); // gleiche Lage, trotzdem jeder anders
+  assert.equal(comment(g, 0), comment(g, 0)); // bleibt beim erneuten Öffnen gleich
+  assert.notEqual(comment(g, 0), comment(play('a', names, [round, round]), 0));
+  assert.equal(comment(play('a', names, []), 0), '');
+  for (let n = 0; n < 8; n++) assert.ok(!comment(play(`x${n}`, ['A', 'B'], [[[80, 75]]]), 0).includes('{'));
 });
 
 test('Spaß-Abzeichen', () => {
