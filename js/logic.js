@@ -1,4 +1,5 @@
 // Spielregeln und Auswertung – ohne DOM, damit alles testbar ist (tests/logic.test.mjs)
+import { pick } from './sayings.js';
 
 // 12 Karten: höchstens 12 × 12 Punkte, mindestens 5 × −2 und 7 × −1
 export const MAX_SCORE = 144;
@@ -115,21 +116,38 @@ function places(game) {
   });
 }
 
-/** Kurzer Spruch zur letzten Runde oder '' */
-export function comment(game, i) {
+/** Welche Situation beschreibt die letzte Runde am besten? Das Besondere zuerst. */
+export function situation(game, i) {
   const n = game.rounds.length;
-  if (!n) return '';
+  if (!n) return null;
   const last = game.rounds[n - 1];
+  const score = last.scores[i];
   const sums = totals(game);
-  if (last.scores[i] < 0) return 'Jackpot! ⭐';
-  if (last.scores[i] === 0) return 'Eiskalt! ❄️';
-  if (last.malus && last.finisher === i) return 'Autsch, knapp daneben 😅';
-  if (!isOver(game) && sums[i] >= game.target * 0.8) return `Achtung, knapp vor ${game.target}!`;
+  const others = sums.filter((_, k) => k !== i);
+  const next = Math.min(...others);
+  if (score < 0) return 'minus';
+  if (score === 0) return 'zero';
+  if (last.malus && last.finisher === i) return 'malus';
+  if (isOver(game)) return sums[i] <= next ? 'won' : 'lost';
+  if (sums[i] >= game.target * 0.8) return 'danger';
   const place = places(game);
-  if (n > 1 && place[n - 1][i] < place[n - 2][i]) return 'Aufholjagd läuft! 🚀';
-  const next = Math.min(...sums.filter((_, k) => k !== i));
-  if (next - sums[i] >= game.target * 0.15) return 'Stark! 🔥';
-  return '';
+  const moved = n > 1 ? place[n - 1][i] - place[n - 2][i] : 0;
+  if (moved < 0) return 'up';
+  if (next - sums[i] >= game.target * 0.15) return 'ahead';
+  if (score >= 30) return 'big';
+  if (last.finisher === i) return 'closed';
+  if (score <= 5) return 'low';
+  if (moved > 0) return 'down';
+  if (others.includes(sums[i])) return 'tie';
+  if (sums[i] < next) return 'first';
+  if (sums[i] > Math.max(...others)) return 'last';
+  return 'middle';
+}
+
+/** Kurzer Spruch zur letzten Runde, '' vor der ersten */
+export function comment(game, i) {
+  const kind = situation(game, i);
+  return kind ? pick(kind, game, i) : '';
 }
 
 /** Spaß-Abzeichen am Spielende: bei Gleichstand für alle Besten, und niemand geht leer aus */
