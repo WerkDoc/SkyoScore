@@ -1,4 +1,4 @@
-// Glücksrad „Wer beginnt?“: Aufbau, Dreh-Physik und Tick-Ton. Welcher Spieler gewinnt, rechnet logic.js aus.
+// Glücksrad „Wer beginnt?“: Aufbau und Dreh-Physik. Welcher Spieler gewinnt, rechnet logic.js aus.
 import { calm } from './fx.js';
 import { segmentAt, spinTarget } from './logic.js';
 
@@ -84,30 +84,4 @@ export function spinWheel(root, n, { tick, done }) {
     if (!still) requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
-}
-
-// ---------- Tick-Ton ----------
-let audio = null;
-/** Muss direkt beim Tippen aufgerufen werden, sonst bleibt iOS stumm */
-export function soundOn() {
-  try {
-    if (navigator.audioSession) navigator.audioSession.type = 'ambient'; // laufende Musik nicht unterbrechen
-    audio ??= new (window.AudioContext || window.webkitAudioContext)();
-    audio.resume();
-  } catch { audio = null; }
-}
-export const soundOff = () => { audio?.suspend().catch(() => {}); };
-export function tickSound() {
-  if (audio?.state !== 'running') return;
-  const t = audio.currentTime;
-  const tone = audio.createOscillator();
-  const gain = audio.createGain();
-  tone.type = 'triangle';
-  tone.frequency.setValueAtTime(1300, t);
-  tone.frequency.exponentialRampToValueAtTime(520, t + 0.03);
-  gain.gain.setValueAtTime(0.09, t);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
-  tone.connect(gain).connect(audio.destination);
-  tone.start(t);
-  tone.stop(t + 0.05);
 }

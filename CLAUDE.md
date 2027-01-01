@@ -17,6 +17,7 @@
 - Statusleiste: iOS 26 ignoriert theme-color und liest die Farbe aus festen Elementen am oberen Rand: beim Start `#splash`, danach der Streifen `#bar`. Die Farbe eines Elements merkt es sich, deshalb ersetzt `applyBar()` den Streifen bei jedem Wechsel durch eine Kopie. `body` darf nicht `position: fixed` sein. `status-bar-style` muss `default` bleiben, `black-translucent` kürzt die App unter iOS 26 unten.
 - Sprüche in der Rangliste: Texte in `js/sayings.js`, die Situation bestimmt `situation` in `js/logic.js`. Kein Zufall, damit derselbe Stand denselben Spruch zeigt. Je Liste mindestens 8 Sprüche, Anzahl nicht durch 3 teilbar (Test prüft das).
 - Szenen dazu: `js/scenes.js`, je Situation eine (4,6 s), höchstens 3 nacheinander und nur auf sichtbaren Karten. Neue Situation = Eintrag in `SAYINGS`, `EXCITING` und `SCENES`.
+- Töne: `js/sound.js`, live erzeugt, keine Audiodateien. Zeiten passen zu den Bewegungen in `SCENES`; neue Situation auch in `SOUNDS` eintragen. `soundOn()` muss direkt im Tippen laufen (iOS), `hush()` blendet beim Schließen aus.
 - Teilen-Bild: `js/share.js` (Canvas → PNG, Web Share API, sonst Download).
 - Effekte: `js/fx.js` (Partikel auf `<canvas>`, Hüpfer, Hochzählen). Sie dürfen nie die Eingabe aufhalten und müssen bei `prefers-reduced-motion` entfallen (`calm`).
 
