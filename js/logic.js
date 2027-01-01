@@ -144,6 +144,9 @@ export function situation(game, i) {
   return 'middle';
 }
 
+/** Alle Situationen, die spannendste zuerst: In dieser Reihenfolge laufen die Szenen in der Rangliste */
+export const EXCITING = ['won', 'malus', 'minus', 'zero', 'danger', 'up', 'down', 'ahead', 'big', 'tie', 'last', 'closed', 'first', 'low', 'lost', 'middle'];
+
 /** Kurzer Spruch zur letzten Runde, '' vor der ersten */
 export function comment(game, i) {
   const kind = situation(game, i);

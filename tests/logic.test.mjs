@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseScore, hasMalus, makeRound, totals, ranking, isOver, winners, leaderboard, records, comment, situation, funBadges, segmentAt, spinTarget } from '../js/logic.js';
+import { parseScore, hasMalus, makeRound, totals, ranking, isOver, winners, leaderboard, records, comment, situation, EXCITING, funBadges, segmentAt, spinTarget } from '../js/logic.js';
 import { SAYINGS } from '../js/sayings.js';
 
 const game = (names, rounds, target = 100) => ({
@@ -98,7 +98,9 @@ test('Sprüche: die passende Situation', () => {
 
 test('Sprüche: Listen vollständig und ohne Wiederholung', () => {
   for (const [kind, list] of Object.entries(SAYINGS)) assert.ok(list.length >= 8 && list.length % 3, kind);
+  assert.deepEqual([...EXCITING].sort(), Object.keys(SAYINGS).sort());
   const all = Object.values(SAYINGS).flat();
+  for (const s of all) assert.match(s, / \p{Extended_Pictographic}\S*$|!$/u); // Emoji steht allein am Ende
   assert.equal(new Set(all).size, all.length);
   const names = [...'ABCDEFGH'];
   const round = [names.map(() => 9)];
